@@ -52,7 +52,7 @@ const MONTHLY_DATA = [
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 stagger-children">
         <div class="card p-5 animate-fade-in-up" style="animation-delay:0s;">
           <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Total Freight Revenue</div>
-          <div class="text-2xl font-black text-slate-900 tabular-nums">₱2.04M</div>
+          <div class="text-2xl font-bold text-slate-900 tabular-nums">₱2.04M</div>
           <div class="text-xs text-emerald-700 font-semibold mt-1.5 inline-flex items-center gap-1">
             <span class="material-symbols-outlined text-[14px]">trending_up</span>
             <span>+14.2% vs last month</span>
@@ -60,17 +60,17 @@ const MONTHLY_DATA = [
         </div>
         <div class="card p-5 animate-fade-in-up" style="animation-delay:0.05s;">
           <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Total Trips</div>
-          <div class="text-2xl font-black text-slate-900">53</div>
+          <div class="text-2xl font-bold text-slate-900">53</div>
           <div class="text-xs text-slate-400 font-medium mt-1.5">5 trucks · Aug 2026</div>
         </div>
         <div class="card p-5 animate-fade-in-up" style="animation-delay:0.10s;">
           <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Net Company Profit</div>
-          <div class="text-2xl font-black text-success tabular-nums">₱890K</div>
+          <div class="text-2xl font-bold text-success tabular-nums">₱890K</div>
           <div class="text-xs text-slate-400 font-medium mt-1.5">After all deductions</div>
         </div>
         <div class="card p-5 animate-fade-in-up" style="animation-delay:0.15s;">
           <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Avg Freight/Trip</div>
-          <div class="text-2xl font-black text-slate-900 tabular-nums">₱28.4K</div>
+          <div class="text-2xl font-bold text-slate-900 tabular-nums">₱28.4K</div>
           <div class="text-xs text-slate-400 font-medium mt-1.5">Based on 53 trips</div>
         </div>
       </div>
@@ -113,7 +113,7 @@ const MONTHLY_DATA = [
             <div *ngFor="let r of routePerf; let i = index" class="animate-fade-in-up" [style.animation-delay]="(i*0.05)+'s'">
               <div class="flex justify-between text-xs mb-1.5">
                 <span class="font-semibold text-slate-700 text-[11px]">{{ r.route }}</span>
-                <span class="font-black text-brand-500 tabular-nums">{{ r.trips }}</span>
+                <span class="font-bold text-brand-500 tabular-nums">{{ r.trips }}</span>
               </div>
               <div class="w-full bg-slate-100 rounded-full h-2">
                 <div class="h-2 rounded-full transition-all duration-500"
@@ -148,7 +148,7 @@ const MONTHLY_DATA = [
           <tbody>
             <tr *ngFor="let d of topDrivers; let i = index" class="animate-fade-in-up" [style.animation-delay]="(i*0.04)+'s'">
               <td>
-                <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black"
+                <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold"
                       [style.background]="i === 0 ? '#FEF9C3' : i === 1 ? '#F1F5F9' : '#FEF6EE'"
                       [style.color]="i === 0 ? '#A16207' : i === 1 ? '#475569' : '#C2410C'">
                   {{ i + 1 }}
@@ -167,7 +167,7 @@ const MONTHLY_DATA = [
                 </div>
               </td>
               <td><span class="font-bold">{{ d.trips }}</span></td>
-              <td><span class="font-black text-success tabular-nums">₱{{ d.freight | number:'1.0-0' }}</span></td>
+              <td><span class="font-bold text-success tabular-nums">₱{{ d.freight | number:'1.0-0' }}</span></td>
               <td>
                 <div class="w-24 bg-slate-100 rounded-full h-1.5">
                   <div class="h-1.5 rounded-full" style="background:#2563EB;"

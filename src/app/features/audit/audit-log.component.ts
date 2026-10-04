@@ -62,7 +62,7 @@ const ACTION_STYLE: Record<string, {bg: string; text: string; label: string}> = 
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 stagger-children">
         <div *ngFor="let s of actionStats; let i = index"
              class="card p-4 animate-fade-in-up" [style.animation-delay]="(i*0.04)+'s'">
-          <div class="text-lg font-black" [style.color]="s.color">{{ s.count }}</div>
+          <div class="text-lg font-bold tabular-nums" [style.color]="s.color">{{ s.count }}</div>
           <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">{{ s.label }}</div>
         </div>
       </div>

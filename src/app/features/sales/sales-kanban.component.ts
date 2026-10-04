@@ -33,7 +33,7 @@ const STATUS_META = {
       <!-- Page Header -->
       <div class="flex items-center justify-between">
         <div>
-          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Billing Reconciliation</h1>
+          <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Billing Reconciliation</h1>
           <p class="text-sm text-slate-400 mt-0.5 font-medium">Porbido vs Cargill — 2-way TLO cross-match</p>
         </div>
         <div class="flex items-center gap-2">
@@ -57,7 +57,7 @@ const STATUS_META = {
       <!-- Summary Chips -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 stagger-children">
         <div class="card p-4 animate-fade-in-up" *ngFor="let s of statusSummary()">
-          <div class="text-lg font-black tabular-nums" [style.color]="s.color">{{ s.count }}</div>
+          <div class="text-lg font-bold tabular-nums" [style.color]="s.color">{{ s.count }}</div>
           <div class="text-xs text-slate-500 font-medium mt-0.5">{{ s.label }}</div>
           <div class="mt-2 text-xs font-bold tabular-nums text-slate-700">₱{{ s.total | number:'1.0-0' }}</div>
         </div>
@@ -75,7 +75,7 @@ const STATUS_META = {
           </div>
           <div *ngFor="let r of getByStatus('RECONCILED')" class="card p-4 card-interactive animate-fade-in-up">
             <div class="flex items-start justify-between mb-2">
-              <span class="font-black text-sm text-slate-900 tlo-number">#{{ r.tloNumber }}</span>
+              <span class="font-bold text-sm text-slate-900 tlo-number">#{{ r.tloNumber }}</span>
               <span class="badge badge-success inline-flex items-center gap-1">
                 <span class="material-symbols-outlined text-[12px]">check</span>
                 <span>Matched</span>
@@ -85,7 +85,7 @@ const STATUS_META = {
             <p class="text-xs text-slate-400 mt-1">{{ r.route }}</p>
             <div class="mt-3 pt-3 border-t border-slate-50 flex justify-between">
               <span class="text-xs text-slate-400">{{ r.tonnage }}T</span>
-              <span class="text-xs font-black text-success">₱{{ r.porbidoCharge | number:'1.0-0' }}</span>
+              <span class="text-xs font-bold text-success">₱{{ r.porbidoCharge | number:'1.0-0' }}</span>
             </div>
           </div>
         </div>
@@ -99,7 +99,7 @@ const STATUS_META = {
           </div>
           <div *ngFor="let r of getByStatus('AMOUNT_DISCREPANCY')" class="card p-4 card-interactive border-l-4 border-l-warning animate-fade-in-up">
             <div class="flex items-start justify-between mb-2">
-              <span class="font-black text-sm text-slate-900 tlo-number">#{{ r.tloNumber }}</span>
+              <span class="font-bold text-sm text-slate-900 tlo-number">#{{ r.tloNumber }}</span>
               <span class="badge badge-warning inline-flex items-center gap-1">
                 <span class="material-symbols-outlined text-[12px]">warning</span>
                 <span>Diff</span>
@@ -118,7 +118,7 @@ const STATUS_META = {
               </div>
               <div class="flex justify-between text-xs">
                 <span class="text-slate-400">Diff</span>
-                <span class="font-black text-danger">₱{{ Math.abs(r.porbidoCharge - (r.cargillCharge || 0)) | number:'1.0-0' }}</span>
+                <span class="font-bold text-danger">₱{{ Math.abs(r.porbidoCharge - (r.cargillCharge || 0)) | number:'1.0-0' }}</span>
               </div>
             </div>
           </div>
@@ -133,7 +133,7 @@ const STATUS_META = {
           </div>
           <div *ngFor="let r of getByStatus('UNBILLED_CARGILL')" class="card p-4 card-interactive border-l-4 border-l-danger animate-fade-in-up">
             <div class="flex items-start justify-between mb-2">
-              <span class="font-black text-sm text-slate-900 tlo-number">#{{ r.tloNumber }}</span>
+              <span class="font-bold text-sm text-slate-900 tlo-number">#{{ r.tloNumber }}</span>
               <span class="badge badge-danger inline-flex items-center gap-1">
                 <span class="material-symbols-outlined text-[12px]">error</span>
                 <span>Unclaimed</span>
@@ -144,7 +144,7 @@ const STATUS_META = {
             <p class="text-[10px] text-danger font-bold mt-2">Not found in Cargill billing statement</p>
             <div class="mt-3 pt-3 border-t border-slate-50 flex justify-between">
               <span class="text-xs text-slate-400">Unclaimed</span>
-              <span class="text-xs font-black text-danger">₱{{ r.porbidoCharge | number:'1.0-0' }}</span>
+              <span class="text-xs font-bold text-danger">₱{{ r.porbidoCharge | number:'1.0-0' }}</span>
             </div>
           </div>
         </div>
@@ -158,7 +158,7 @@ const STATUS_META = {
           </div>
           <div *ngFor="let r of getByStatus('UNRECORDED_PORBIDO')" class="card p-4 card-interactive border-l-4 border-l-orange-400 animate-fade-in-up">
             <div class="flex items-start justify-between mb-2">
-              <span class="font-black text-sm text-slate-900 tlo-number">#{{ r.tloNumber }}</span>
+              <span class="font-bold text-sm text-slate-900 tlo-number">#{{ r.tloNumber }}</span>
               <span class="badge badge-warning inline-flex items-center gap-1">
                 <span class="material-symbols-outlined text-[12px]">help</span>
                 <span>Missing</span>
@@ -169,7 +169,7 @@ const STATUS_META = {
             <p class="text-[10px] text-warning font-bold mt-2">Found in Cargill, missing in Porbido logs</p>
             <div class="mt-3 pt-3 border-t border-slate-50 flex justify-between">
               <span class="text-xs text-slate-400">Cargill billed</span>
-              <span class="text-xs font-black text-warning">₱{{ r.cargillCharge | number:'1.0-0' }}</span>
+              <span class="text-xs font-bold text-warning">₱{{ r.cargillCharge | number:'1.0-0' }}</span>
             </div>
           </div>
         </div>
@@ -204,7 +204,7 @@ const STATUS_META = {
                 </td>
                 <td><span class="text-xs text-slate-600">{{ r.route }}</span></td>
                 <td><span class="font-bold tabular-nums">{{ r.tonnage }}T</span></td>
-                <td><span class="font-black text-slate-900 tabular-nums">₱{{ r.porbidoCharge | number:'1.0-0' }}</span></td>
+                <td><span class="font-bold text-slate-900 tabular-nums">₱{{ r.porbidoCharge | number:'1.0-0' }}</span></td>
                 <td>
                   <span *ngIf="r.cargillCharge !== null" class="font-bold tabular-nums" [class.text-success]="r.status === 'RECONCILED'" [class.text-warning]="r.status === 'AMOUNT_DISCREPANCY'">
                     ₱{{ r.cargillCharge | number:'1.0-0' }}
@@ -212,7 +212,7 @@ const STATUS_META = {
                   <span *ngIf="r.cargillCharge === null" class="text-xs text-slate-300 italic">Not in statement</span>
                 </td>
                 <td>
-                  <span *ngIf="r.cargillCharge !== null && r.status === 'AMOUNT_DISCREPANCY'" class="font-black text-danger tabular-nums">
+                  <span *ngIf="r.cargillCharge !== null && r.status === 'AMOUNT_DISCREPANCY'" class="font-bold text-danger tabular-nums">
                     ₱{{ Math.abs(r.porbidoCharge - r.cargillCharge) | number:'1.0-0' }}
                   </span>
                   <span *ngIf="r.status === 'RECONCILED'" class="text-success text-xs font-bold">—</span>

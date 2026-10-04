@@ -1,7 +1,8 @@
-import { Component, inject, computed, OnInit, signal } from '@angular/core';
+import { Component, inject, computed, OnInit, signal, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TmsService } from '../../core/services/tms.service';
 import { ReconciliationStore } from '../../core/application/stores/reconciliation.store';
 import { BillingStore } from '../../core/application/stores/billing.store';
@@ -32,7 +33,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
               'bg-emerald-100 text-emerald-700': session()?.status === 'CLOSED'
             }">{{ session()?.status }}</span>
           </div>
-          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Reconciliation Session</h1>
+          <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">Reconciliation Session</h1>
           <p class="text-sm text-slate-500 mt-1">
             {{ session()?.client }} &bull; {{ session()?.billingPeriod }} &bull; Created {{ session()?.createdAt | date:'medium' }}
           </p>
@@ -301,7 +302,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
       <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-6">
         <div (click)="$event.stopPropagation()" class="relative transform bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden my-auto text-left animate-scale-in flex flex-col max-h-[90vh]">
           <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-            <h2 class="text-lg font-black text-slate-900">Resolve Exception</h2>
+            <h2 class="text-lg font-bold text-slate-900">Resolve Exception</h2>
             <button (click)="closeResolveModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
           </div>
           
@@ -372,6 +373,7 @@ export class ReconciliationSessionDetailComponent implements OnInit {
   dispatchStore = inject(DispatchStore);
   tmsService = inject(TmsService);
   route = inject(ActivatedRoute);
+  private destroyRef = inject(DestroyRef);
 
   sessionId = signal<string>('');
   activeTab = signal<string>('overview');
@@ -431,7 +433,7 @@ export class ReconciliationSessionDetailComponent implements OnInit {
   adjAmount = signal<number | null>(null);
 
   ngOnInit() {
-    this.route.paramMap.subscribe(params => {
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = params.get('id');
       if (id) {
         this.sessionId.set(id);

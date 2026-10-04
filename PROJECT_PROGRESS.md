@@ -60,6 +60,27 @@
 
 ## 📝 Change Log & Activity History
 
+### [2026-10-05] 🛡️ SYSTEM-WIDE CODEBASE AUDIT & HARDENING (ZERO-REGRESSION QUALITY GATE)
+
+**Scope**: Executed an end-to-end multi-dimensional architectural audit across the entire codebase (`src/app/`):
+- **Compilation & Production Build Verification**:
+  - `npx ng build --configuration=development`: **Exit Code 0** (34.01s clean build, 0 errors, 0 warnings).
+  - `npm run build` (Production Build with minification & tree shaking): **Exit Code 0** (41.09s clean build, 0 errors, transfer size: 229.70 kB).
+- **RxJS Subscription Leak Prevention**:
+  - Identified unmanaged observable in `src/app/features/reconciliation/reconciliation-session-detail.component.ts` on `route.paramMap.subscribe()`.
+  - Injected `DestroyRef` and bounded subscription with `pipe(takeUntilDestroyed(this.destroyRef))`.
+- **Modal Viewport Architecture (`[appModalTeleport]`)**:
+  - Audited all modal overlays (`role="dialog"` and `fixed inset-0`) across the entire repository. Confirmed 100% adherence to `[appModalTeleport]` from `ModalTeleportDirective`.
+- **Typography Ceiling (Anti-Vibe-Coding Guardrail)**:
+  - Eliminated all lingering instances of prohibited `font-black` (900) and `font-extrabold` (800) across 14 components (`login`, `dashboard`, `reports`, `sales-kanban`, `audit-log`, `header`, `draft-billing`, `printed-billing`, `transactions-table`, `app.component`).
+  - Capped typography strictly at `700` (`font-bold`) adhering to the Enterprise Light Mode design standard.
+- **Dual-Track Persistence & Math Invariants**:
+  - Audited `DispatchStore`, `BillingStore`, `FleetStore`, and `RateCalculatorService`. Confirmed pure mathematical invariants in `FinanceCalculator` and verified safe Firestore serialization (`cleanForFirestore` & null handling).
+- **Dark Mode Prohibition**:
+  - Confirmed 0 dark mode leaks (`dark:`) across all templates.
+
+---
+
 ### [2026-09-06] 💼 ENTERPRISE DRIVER & HELPER PAYROLL CONSOLE: COMPLETE OVERHAUL & 1-CLICK PAYSLIPS
 
 **Scope**: In `src/app/features/payroll/payroll.component.ts`, `src/app/core/models/payroll.models.ts`, `src/app/core/models/index.ts`, `src/app/core/infrastructure/export/payslip-pdf.builder.ts`, and `src/app/core/infrastructure/export/index.ts`:

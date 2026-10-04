@@ -42,7 +42,7 @@ import { SkeletonComponent } from '../../shared/ui-kit/skeleton/skeleton.compone
                   <span class="material-symbols-outlined text-[20px] text-blue-200">trending_up</span>
                 </div>
               </div>
-              <div class="text-3xl font-black text-white tracking-tight" style="letter-spacing:-0.03em;">
+              <div class="text-3xl font-bold text-white tracking-tight" style="letter-spacing:-0.03em;">
                 ₱{{ billedEarnings() | number:'1.0-0' }}
               </div>
               <p class="text-xs text-blue-200 font-medium mt-1">Submitted client statements</p>

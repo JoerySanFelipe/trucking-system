@@ -64,7 +64,7 @@ import { TmsService } from '../../core/services/tms.service';
               <div>
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider leading-none">Today's Truck Rate</div>
                 <div class="flex items-center space-x-1.5 mt-0.5">
-                  <span class="text-xs font-black text-slate-900">₱1,100<span class="text-[10px] text-slate-500 font-semibold">/ton</span></span>
+                  <span class="text-xs font-bold text-slate-900">₱1,100<span class="text-[10px] text-slate-500 font-semibold">/ton</span></span>
                   <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1 py-0.2 rounded border border-emerald-200">+4.2%</span>
                 </div>
               </div>

@@ -98,7 +98,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
                 </td>
                 <td class="text-xs text-slate-600">{{ trip.origin }} ➔ {{ trip.destination }}</td>
                 <td class="text-right font-bold tabular-nums text-slate-700">{{ trip.tonnage | number:'1.2-2' }}</td>
-                <td class="text-right font-black tabular-nums text-emerald-700">₱{{ trip.totalFreightCharge | number:'1.2-2' }}</td>
+                <td class="text-right font-bold tabular-nums text-emerald-700">₱{{ trip.totalFreightCharge | number:'1.2-2' }}</td>
               </tr>
               <tr *ngIf="paginatedTrips().length === 0">
                 <td colspan="8" class="text-center py-12 text-slate-400 font-medium">
@@ -149,11 +149,11 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
             <div class="grid grid-cols-2 gap-4 pt-2">
               <div class="card p-4 bg-slate-50 border border-slate-100">
                 <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Weight</div>
-                <div class="text-lg font-black text-slate-800 tabular-nums">{{ draftTotalWeight() | number:'1.2-2' }} T</div>
+                <div class="text-lg font-bold text-slate-800 tabular-nums">{{ draftTotalWeight() | number:'1.2-2' }} T</div>
               </div>
               <div class="card p-4 bg-emerald-50 border border-emerald-100">
                 <div class="text-[10px] uppercase font-bold text-emerald-600 tracking-wider">Gross Freight</div>
-                <div class="text-lg font-black text-emerald-700 tabular-nums">₱{{ draftTotalFreight() | number:'1.2-2' }}</div>
+                <div class="text-lg font-bold text-emerald-700 tabular-nums">₱{{ draftTotalFreight() | number:'1.2-2' }}</div>
               </div>
             </div>
           </div>

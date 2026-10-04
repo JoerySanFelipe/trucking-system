@@ -13,10 +13,10 @@ import { Router } from '@angular/router';
         
         <!-- Brand Header -->
         <div class="text-center mb-8">
-          <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-brand-blue-dark to-brand-blue flex items-center justify-center text-white font-extrabold text-2xl mx-auto shadow-lg mb-3">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-brand-blue-dark to-brand-blue flex items-center justify-center text-white font-bold text-2xl mx-auto shadow-lg mb-3">
             P
           </div>
-          <h1 class="text-2xl font-black text-slate-900 tracking-tight">Porbido Trucking TMS</h1>
+          <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Porbido Trucking TMS</h1>
           <p class="text-xs text-slate-500 font-semibold mt-1">Cargill Philippines Hauling Control Center</p>
         </div>
 
@@ -46,12 +46,12 @@ import { Router } from '@angular/router';
 
           <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
             <span class="text-slate-600 font-semibold">Demo Role:</span>
-            <span class="font-extrabold text-brand-blue bg-blue-100 px-2 py-0.5 rounded border border-blue-200">Admin Lead Dispatcher</span>
+            <span class="font-bold text-brand-blue bg-blue-100 px-2 py-0.5 rounded border border-blue-200">Admin Lead Dispatcher</span>
           </div>
 
           <button 
             type="submit" 
-            class="w-full py-3.5 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white font-extrabold text-sm shadow-md transition-all">
+            class="w-full py-3.5 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white font-bold text-sm shadow-md transition-all">
             Sign In to Dashboard →
           </button>
 

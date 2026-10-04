@@ -78,7 +78,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
                 <td class="text-xs text-slate-600">{{ batch.creationDate | date:'mediumDate' }}</td>
                 <td class="text-center font-medium text-slate-700">{{ batch.tripIds.length }}</td>
                 <td class="text-right font-medium tabular-nums text-slate-700">{{ batch.totalWeight | number:'1.2-2' }} T</td>
-                <td class="text-right font-black tabular-nums text-slate-900">₱{{ batch.grossFreight | number:'1.2-2' }}</td>
+                <td class="text-right font-bold tabular-nums text-slate-900">₱{{ batch.grossFreight | number:'1.2-2' }}</td>
                 <td class="text-right font-medium tabular-nums text-emerald-600">₱{{ billingStore.getAmountPaid(batch.id) | number:'1.2-2' }}</td>
                 <td class="text-right font-bold tabular-nums" [ngClass]="billingStore.getBalanceDue(batch) > 0 ? 'text-rose-600' : 'text-slate-400'">
                   ₱{{ billingStore.getBalanceDue(batch) | number:'1.2-2' }}
@@ -136,7 +136,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
       <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-6">
         <div (click)="$event.stopPropagation()" class="relative transform bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden my-auto text-left animate-scale-in">
           <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-            <h2 class="text-lg font-black text-slate-900 uppercase tracking-wide">Record Payment</h2>
+            <h2 class="text-lg font-bold text-slate-900 uppercase tracking-wide">Record Payment</h2>
             <button (click)="closePaymentModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
           </div>
           
@@ -149,7 +149,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
               </div>
               <div class="space-y-1 text-right">
                 <div class="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Billing Total</div>
-                <div class="font-mono font-black text-slate-900">₱{{ activePaymentBatch?.grossFreight | number:'1.2-2' }}</div>
+                <div class="font-mono font-bold text-slate-900">₱{{ activePaymentBatch?.grossFreight | number:'1.2-2' }}</div>
               </div>
               <div class="space-y-1 text-right">
                 <div class="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Amount Paid</div>
@@ -157,7 +157,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
               </div>
               <div class="space-y-1 text-right border-l border-slate-200 pl-4">
                 <div class="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Balance Due</div>
-                <div class="font-mono font-black text-rose-600 text-lg leading-none mt-1">₱{{ tmsService.getBalanceDue(activePaymentBatch!.id) | number:'1.2-2' }}</div>
+                <div class="font-mono font-bold text-rose-600 text-lg leading-none mt-1">₱{{ tmsService.getBalanceDue(activePaymentBatch!.id) | number:'1.2-2' }}</div>
               </div>
             </div>
 

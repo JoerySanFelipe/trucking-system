@@ -32,7 +32,7 @@ import { SidebarComponent } from './shared/components/sidebar.component';
             <div>
               <div class="text-[9px] font-bold text-slate-400 uppercase tracking-wider leading-none">Subic → Pulilan Rate</div>
               <div class="flex items-center gap-1.5 mt-0.5">
-                <span class="text-xs font-black text-slate-900">₱1,100<span class="text-[10px] text-slate-400 font-medium">/ton</span></span>
+                <span class="text-xs font-bold text-slate-900">₱1,100<span class="text-[10px] text-slate-400 font-medium">/ton</span></span>
                 <span class="text-[9px] font-bold px-1.5 py-0.5 rounded" style="background:#F0FDF4; color:#15803D; border: 1px solid #BBF7D0;">ACTIVE</span>
               </div>
             </div>

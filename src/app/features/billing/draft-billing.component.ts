@@ -59,7 +59,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
                 <td class="text-sm text-slate-600">{{ draft.billingPeriod }}</td>
                 <td class="text-right font-bold text-slate-700">{{ draft.tripIds.length }}</td>
                 <td class="text-right text-slate-700">{{ draft.totalWeight | number:'1.2-2' }} T</td>
-                <td class="text-right font-black tabular-nums text-emerald-700">₱{{ draft.grossFreight | number:'1.2-2' }}</td>
+                <td class="text-right font-bold tabular-nums text-emerald-700">₱{{ draft.grossFreight | number:'1.2-2' }}</td>
                 <td class="text-right space-x-2">
                   <button (click)="confirmDelete(draft.id)" class="btn-ghost text-red-600 hover:text-red-700 px-3 py-1.5 text-xs">Delete</button>
                   <a [routerLink]="['/draft-billing', draft.id]" class="btn-secondary px-4 py-1.5 text-xs inline-block">Review & Submit</a>

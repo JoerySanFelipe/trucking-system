@@ -222,7 +222,7 @@ import { ModalTeleportDirective } from '../../directives/modal-teleport.directiv
               <td class="text-right font-mono font-bold text-sm tabular-nums text-rose-600 py-3.5">
                 -₱{{ totalDebit() | number:'1.2-2' }}
               </td>
-              <td class="text-right font-mono font-black text-sm tabular-nums py-3.5"
+              <td class="text-right font-mono font-bold text-sm tabular-nums py-3.5"
                   [ngClass]="netBalance() >= 0 ? 'text-slate-900' : 'text-rose-600'">
                 ₱{{ netBalance() | number:'1.2-2' }}
               </td>

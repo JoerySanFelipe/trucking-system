@@ -68,7 +68,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
           
           <!-- Immutability Stamp -->
           <div *ngIf="b.status === 'SUBMITTED'" class="absolute top-10 right-10 pointer-events-none opacity-20 transform rotate-12">
-            <div class="border-4 border-red-600 text-red-600 text-4xl font-black uppercase tracking-widest px-6 py-3 rounded-xl border-dashed">
+            <div class="border-4 border-red-600 text-red-600 text-4xl font-bold uppercase tracking-widest px-6 py-3 rounded-xl border-dashed">
               Submitted
             </div>
           </div>
@@ -77,7 +77,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
           <div class="flex justify-between items-start border-b-2 border-slate-800 pb-8 mb-8">
             <div>
               <div class="text-[10px] font-bold tracking-widest text-brand-600 uppercase mb-1">Porbido Trucking & Hauling</div>
-              <h1 class="text-4xl font-black text-slate-900 tracking-tighter uppercase">Billing Statement</h1>
+              <h1 class="text-4xl font-bold text-slate-900 tracking-tighter uppercase">Billing Statement</h1>
             </div>
             <div class="text-right">
               <div class="text-2xl font-mono font-bold text-slate-800">{{ b.billingNumber }}</div>
@@ -150,8 +150,8 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
               </div> -->
 
               <div class="flex justify-between py-4 mt-2 border-t-2 border-slate-800">
-                <span class="text-lg font-black text-slate-900 uppercase tracking-tight">Billing Total</span>
-                <span class="text-xl font-black font-mono text-emerald-700 tabular-nums">₱{{ b.grossFreight | number:'1.2-2' }}</span>
+                <span class="text-lg font-bold text-slate-900 uppercase tracking-tight">Billing Total</span>
+                <span class="text-xl font-bold font-mono text-emerald-700 tabular-nums">₱{{ b.grossFreight | number:'1.2-2' }}</span>
               </div>
             </div>
           </div>
@@ -192,7 +192,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
       <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-6">
         <div (click)="$event.stopPropagation()" class="relative transform bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden my-auto text-left animate-scale-in border-t-4 border-brand-600">
           <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center">
-            <h2 class="text-lg font-black text-slate-900">Submit Billing Statement</h2>
+            <h2 class="text-lg font-bold text-slate-900">Submit Billing Statement</h2>
             <button (click)="closeSubmitModal()" class="text-slate-400 hover:text-slate-600 p-1 flex items-center justify-center cursor-pointer">
               <span class="material-symbols-outlined text-[20px]">close</span>
             </button>
