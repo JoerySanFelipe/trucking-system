@@ -60,21 +60,23 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
           </div>
 
           <div class="space-y-4">
-            <!-- Row 1: Client & TLO # -->
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-              <!-- Searchable Client Combobox (6 Cols) -->
-              <div class="md:col-span-6">
-                <app-combobox
-                  label="Client"
-                  [required]="true"
-                  placeholder="Type or select client name..."
-                  [options]="clientOptions()"
-                  [(value)]="clientName"
+            <!-- Row 1: Booking #, TLO #, Trip Number (Consistent 3-Column Identifiers) -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+              <!-- Booking # -->
+              <div>
+                <label class="form-label">
+                  Booking #
+                </label>
+                <input 
+                  type="text" 
+                  name="bookingNumber"
+                  [(ngModel)]="bookingNumber"
+                  class="form-input text-xs font-semibold"
                 />
               </div>
 
-              <!-- TLO # (6 Cols) -->
-              <div class="md:col-span-6">
+              <!-- TLO # -->
+              <div>
                 <label class="form-label">
                   TLO # <span class="text-rose-500">*</span>
                 </label>
@@ -94,10 +96,36 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
                   <span>{{ tloError() }}</span>
                 </p>
               </div>
+
+              <!-- Read-Only Trip Number -->
+              <div>
+                <label class="form-label">
+                  Trip Number
+                </label>
+                <input 
+                  type="text" 
+                  [value]="computedNextTripNumber()" 
+                  readonly 
+                  tabindex="-1"
+                  placeholder="—"
+                  class="form-input text-xs font-mono font-bold bg-slate-50 text-slate-700 cursor-not-allowed select-none"
+                />
+              </div>
             </div>
 
-            <!-- Row 2: Commodity, Number of Bags, Trip Number (Same width as TLO #) -->
+            <!-- Row 2: Client, Commodity, Number of Bags -->
             <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+              <!-- Searchable Client Combobox (6 Cols) -->
+              <div class="md:col-span-6">
+                <app-combobox
+                  label="Client"
+                  [required]="true"
+                  placeholder="Type or select client name..."
+                  [options]="clientOptions()"
+                  [(value)]="clientName"
+                />
+              </div>
+
               <!-- Searchable Commodity Combobox (4 Cols) -->
               <div class="md:col-span-4">
                 <app-combobox
@@ -117,21 +145,6 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
                   [(ngModel)]="bagCount"
                   placeholder="0"
                   class="form-input text-xs font-mono font-semibold"
-                />
-              </div>
-
-              <!-- Read-Only Trip Number (6 Cols - Same width as TLO #) -->
-              <div class="md:col-span-6">
-                <label class="form-label">
-                  Trip Number
-                </label>
-                <input 
-                  type="text" 
-                  [value]="computedNextTripNumber()" 
-                  readonly 
-                  tabindex="-1"
-                  placeholder="—"
-                  class="form-input text-xs font-mono font-bold bg-slate-50 text-slate-700 cursor-not-allowed select-none"
                 />
               </div>
             </div>
@@ -649,6 +662,7 @@ export class PostDispatchComponent implements OnInit {
 
   // Form State Properties (Clean, blank for typing or selecting)
   clientName = '';
+  bookingNumber = '';
   tloNumber = '';
   dispatchDate = '';
   deliveredDate = '';
@@ -703,6 +717,7 @@ export class PostDispatchComponent implements OnInit {
 
   resetForm() {
     this.clientName = '';
+    this.bookingNumber = '';
     this.tloNumber = '';
     this.dispatchDate = new Date().toISOString().split('T')[0];
     this.deliveredDate = new Date().toISOString().split('T')[0];
@@ -946,6 +961,7 @@ export class PostDispatchComponent implements OnInit {
     const cleanTlo = Number(this.tloNumber.trim().replace(/\D/g, '')) || 0;
 
     const newTrip = await this.dispatchStore.addTrip({
+      bookingNumber: this.bookingNumber.trim(),
       tloNumber: cleanTlo,
       tripNumber: cleanTripNum,
       client: this.clientName || 'General Client',
