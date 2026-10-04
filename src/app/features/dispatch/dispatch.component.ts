@@ -96,6 +96,7 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
     <app-modal
       [isOpen]="showPreDispatchModal()"
       title="Pre-Dispatch Entry"
+      [showCloseButton]="true"
       subtitle=""
       size="lg"
       (closed)="closePreDispatchModal()">
@@ -141,13 +142,12 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
               <!-- Booking # -->
               <div>
                 <label class="form-label">
-                  Booking # <span class="text-slate-400 font-normal text-[11px]">(Optional)</span>
+                  Booking #
                 </label>
                 <input 
                   type="text" 
                   name="bookingNumber"
                   [(ngModel)]="bookingNumber"
-                  placeholder="e.g. BKG-2026-001"
                   class="form-input text-xs font-semibold"
                 />
               </div>
@@ -155,7 +155,7 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
               <!-- TLO # -->
               <div>
                 <label class="form-label">
-                  TLO # <span class="text-slate-400 font-normal text-[11px]">(Optional)</span>
+                  TLO #
                 </label>
                 <input 
                   type="text" 
@@ -163,7 +163,6 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
                   name="tloNumber"
                   [(ngModel)]="tloNumber"
                   (input)="validateTLO()"
-                  placeholder="e.g. 904816"
                   class="form-input text-xs font-mono font-bold"
                   [class.is-error]="!!tloError()"
                 />
@@ -183,7 +182,6 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
                   [value]="computedNextTripNumber()" 
                   readonly 
                   tabindex="-1"
-                  placeholder="—"
                   class="form-input text-xs font-mono font-bold bg-slate-50 text-slate-700 cursor-not-allowed select-none"
                 />
               </div>
@@ -219,7 +217,6 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
                   [value]="computedAssignedDriver()" 
                   readonly 
                   tabindex="-1"
-                  placeholder="Unassigned"
                   class="form-input text-xs font-semibold bg-slate-50 cursor-not-allowed select-none transition-all"
                   [ngClass]="computedAssignedDriver() === 'Unassigned' ? 'text-slate-400 font-normal' : 'text-slate-800 font-bold'"
                 />
@@ -235,7 +232,6 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
                   [value]="computedAssignedHelper()" 
                   readonly 
                   tabindex="-1"
-                  placeholder="Unassigned"
                   class="form-input text-xs font-semibold bg-slate-50 cursor-not-allowed select-none transition-all"
                   [ngClass]="computedAssignedHelper() === 'Unassigned' ? 'text-slate-400 font-normal' : 'text-slate-800 font-bold'"
                 />
@@ -287,14 +283,14 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
             <!-- Card 2: Dispatch Allowance (Dynamic Currency Field) -->
             <div class="card p-4 bg-blue-50/30 border border-blue-200/80 flex flex-col justify-between">
               <div class="flex items-center justify-between">
-                <label class="form-label !mb-0 text-blue-950">Dispatch Allowance <span class="text-slate-400 font-normal text-[11px]">(Optional)</span></label>
+                <label class="form-label !mb-0 text-blue-950">Dispatch Allowance</label>
                 <span class="badge badge-brand text-[10px]">Cash Issued</span>
               </div>
               <div class="mt-2.5">
                 <app-currency-field
                   [value]="startingAdvance()"
                   (valueChange)="startingAdvance.set($event)"
-                  placeholder="0.00"
+                  placeholder=""
                   inputClass="border-blue-200 focus:ring-blue-500/20 focus:border-blue-500 text-xs font-mono font-bold"
                 />
               </div>
