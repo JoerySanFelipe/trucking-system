@@ -39,7 +39,7 @@ import { ModalTeleportDirective } from '../../directives/modal-teleport.directiv
                     (click)="closed.emit()" 
                     type="button"
                     aria-label="Close dialog"
-                    class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer">
+                    class="w-8 h-8 rounded-full bg-slate-100 text-slate-400 hover:bg-rose-100 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer">
               <span class="material-symbols-outlined text-[18px]">close</span>
             </button>
           </div>
