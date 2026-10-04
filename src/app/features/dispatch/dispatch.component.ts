@@ -306,7 +306,7 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
         <button 
           type="button" 
           (click)="closePreDispatchModal()" 
-          class="btn-secondary btn-sm cursor-pointer hover:bg-rose-50 hover:text-rose-600 hover:border-rose-300 transition-colors">
+          class="btn-secondary btn-sm cursor-pointer hover:!bg-rose-50 hover:!text-rose-600 hover:!border-rose-300 transition-colors">
           Cancel
         </button>
 
