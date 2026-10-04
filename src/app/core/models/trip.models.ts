@@ -70,6 +70,7 @@ export interface TripTruckSnapshot {
 
 export interface Trip {
   id: string;              // e.g. "trp-101"
+  bookingNumber?: string;  // e.g. "BKG-2026-001"
   tripNumber?: number;     // Strictly number only (no letters / prefixes) e.g. 29
   tloNumber: number | string; // Numerical string or number e.g. 904816
   plateNumber: string;     // Asset plate

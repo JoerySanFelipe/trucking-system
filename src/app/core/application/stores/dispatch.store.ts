@@ -123,6 +123,7 @@ export class DispatchStore {
         return {
           ...t,
           id: t.id,
+          bookingNumber: t.bookingNumber || '',
           tripNumber: cleanTripNumber,
           tloNumber: cleanTloNumber,
           client: t.client || 'Cargill Philippines, Inc.',
@@ -311,6 +312,7 @@ export class DispatchStore {
 
     const fullTrip: Trip = {
       id: newId,
+      bookingNumber: tripData.bookingNumber?.trim() || '',
       tripNumber: cleanTripNum,
       tloNumber: cleanTlo,
       client: tripData.client || 'Cargill Philippines, Inc.',
@@ -574,7 +576,8 @@ export class DispatchStore {
 
     return {
       id: t.id,
-      tloNumber: Number(t.tloNumber) || 0,
+      bookingNumber: t.bookingNumber ? String(t.bookingNumber).trim() : null,
+      tloNumber: t.tloNumber ? (Number(t.tloNumber) || t.tloNumber) : '',
       tripNumber: Number(t.tripNumber) || 1,
       client: t.client || 'Cargill Philippines, Inc.',
       dispatchedDate: t.dispatchedDate || '',

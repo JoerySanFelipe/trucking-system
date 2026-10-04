@@ -5792,6 +5792,23 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
   - **Firebase Hosting Deployment**: Deployed 48 production assets to live project `porbido-trucking-de12b`.
   - **Live URL**: `https://porbido-trucking-de12b.web.app` (Verified responsive and operational).
 
+- **October 5, 2026 (Pre-Dispatch Entry Modal Overhaul & Booking Number Entity Integration)**:
+  - **New Entity Property (`Booking #` / `bookingNumber`)**:
+    - Added `bookingNumber?: string;` property to `Trip` model in [`trip.models.ts`](file:///c:/kudecode/porbido-trucking/src/app/core/models/trip.models.ts).
+    - Integrated `bookingNumber` into [`DispatchStore`](file:///c:/kudecode/porbido-trucking/src/app/core/application/stores/dispatch.store.ts) (`initLiveSync`, `addTrip`, `serializeCleanTripForFirestore`).
+  - **Pre-Dispatch UI Streamlining (2-Box Hierarchy)**:
+    - **Box 1 (Trip & Crew Assignment)**:
+      - Row 1: `Dispatch Date` input accompanied by a 1-click `Today` button (`setToday()`).
+      - Row 2: `Booking #` (Optional), `TLO #` (Optional), `Trip #` (Auto-computed read-only).
+      - Row 3: `Truck` (Required dropdown), `Driver` (Auto-filled read-only), `Helper` (Auto-filled read-only).
+    - **Box 2 (Cash & Allowance)**:
+      - Row 1: `Previous Carryover` (with `[Exclude] / [Apply]` toggle) and `Dispatch Allowance` (Optional dynamic currency field).
+  - **Form Validation & Submit Invariant**:
+    - Strict submit requirement: Only `Truck` selection and `Dispatch Date` are mandatory.
+    - Softened TLO validation so pre-dispatch can proceed without TLO (if empty, writes empty string; if populated, enforces numeric format and duplicate checking).
+  - **Verification**:
+    - Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
+
 ---
 
 ## 🎯 Next Steps / Immediate Priorities

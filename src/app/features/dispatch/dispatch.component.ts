@@ -4,12 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { FleetStore } from '../../core/application/stores/fleet.store';
 import { DispatchStore } from '../../core/application/stores/dispatch.store';
-import { FinanceCalculator } from '../../core/domain/rules/finance-calculator';
-import { RateType, RouteTag, Trip, COHEntry } from '../../core/models/tms.models';
+import { COHEntry } from '../../core/models/tms.models';
 import { TmsService } from '../../core/services/tms.service';
 import { ModalComponent } from '../../shared/ui-kit/modal/modal.component';
 import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/currency-field.component';
-import { ComboboxComponent } from '../../shared/ui-kit/combobox/combobox.component';
 import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transactions-table.component';
 
 @Component({
@@ -20,8 +18,7 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
     FormsModule, 
     RouterLink,
     ModalComponent,
-    CurrencyFieldComponent,
-    ComboboxComponent
+    CurrencyFieldComponent
   ],
   template: `
     <div class="w-full space-y-6 animate-fade-in-up max-w-5xl mx-auto pb-12">
@@ -105,33 +102,60 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
       
       <form (ngSubmit)="onSubmitPreDispatch()" #preDispatchForm="ngForm" id="preDispatchForm" class="space-y-4">
         
-        <!-- ── SECTION 1: SHIPMENT & ASSIGNMENT ────────────────────────────── -->
+        <!-- ── 1ST BOX: TRIP & CREW ASSIGNMENT ────────────────────────────── -->
         <div class="card p-5 space-y-4 border border-slate-200">
           <div class="pb-2.5 border-b border-slate-100 flex items-center justify-between">
             <span class="badge badge-brand text-xs font-semibold gap-1.5 py-1 px-2.5">
               <span class="w-4 h-4 rounded-full bg-brand-600 text-white flex items-center justify-center text-[10px] font-bold font-mono">1</span>
-              <span>Shipment &amp; Assignment</span>
+              <span>Trip &amp; Crew Assignment</span>
             </span>
           </div>
 
-          <div class="space-y-3">
-            <!-- Row 1: Searchable Client Combobox -->
+          <div class="space-y-3.5">
+            <!-- 1st Row: Date Input tapos may Today na Button -->
             <div>
-              <app-combobox
-                label="Client"
-                [required]="true"
-                placeholder="Type or select client name..."
-                [options]="clientOptions()"
-                [(value)]="clientName"
-              />
+              <label class="form-label">
+                Dispatch Date <span class="text-rose-500">*</span>
+              </label>
+              <div class="flex items-center gap-2">
+                <input 
+                  type="date" 
+                  name="dispatchDate"
+                  [(ngModel)]="dispatchDate"
+                  required
+                  class="form-input text-xs font-semibold flex-1"
+                />
+                <button
+                  type="button"
+                  (click)="setToday()"
+                  class="btn-secondary text-xs h-9 px-3.5 font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 rounded-xl hover:bg-slate-100 transition-colors"
+                  title="Set date to today">
+                  <span class="material-symbols-outlined text-[16px] text-brand-600">calendar_today</span>
+                  <span>Today</span>
+                </button>
+              </div>
             </div>
 
-            <!-- Row 2: TLO #, Dispatch Date, Truck -->
+            <!-- 2nd Row: Booking #, TLO #, Trip # -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
-              <!-- TLO # Field with Real-Time Validation -->
+              <!-- Booking # -->
               <div>
                 <label class="form-label">
-                  TLO # <span class="text-rose-500">*</span>
+                  Booking # <span class="text-slate-400 font-normal text-[11px]">(Optional)</span>
+                </label>
+                <input 
+                  type="text" 
+                  name="bookingNumber"
+                  [(ngModel)]="bookingNumber"
+                  placeholder="e.g. BKG-2026-001"
+                  class="form-input text-xs font-semibold"
+                />
+              </div>
+
+              <!-- TLO # -->
+              <div>
+                <label class="form-label">
+                  TLO # <span class="text-slate-400 font-normal text-[11px]">(Optional)</span>
                 </label>
                 <input 
                   type="text" 
@@ -139,7 +163,6 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
                   name="tloNumber"
                   [(ngModel)]="tloNumber"
                   (input)="validateTLO()"
-                  required
                   placeholder="e.g. 904816"
                   class="form-input text-xs font-mono font-bold"
                   [class.is-error]="!!tloError()"
@@ -150,20 +173,24 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
                 </p>
               </div>
 
-              <!-- Dispatch Date -->
+              <!-- Trip # (Read-Only) -->
               <div>
                 <label class="form-label">
-                  Dispatch Date <span class="text-rose-500">*</span>
+                  Trip #
                 </label>
                 <input 
-                  type="date" 
-                  name="dispatchDate"
-                  [(ngModel)]="dispatchDate"
-                  required
-                  class="form-input text-xs font-semibold"
+                  type="text" 
+                  [value]="computedNextTripNumber()" 
+                  readonly 
+                  tabindex="-1"
+                  placeholder="—"
+                  class="form-input text-xs font-mono font-bold bg-slate-50 text-slate-700 cursor-not-allowed select-none"
                 />
               </div>
+            </div>
 
+            <!-- 3rd Row: Truck, Driver, Helper -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
               <!-- Truck Selection -->
               <div>
                 <label class="form-label">
@@ -181,29 +208,11 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
                   </option>
                 </select>
               </div>
-            </div>
-
-            <!-- Row 3: Trip Number (Static), Driver (Static), Helper (Static) -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
-              <!-- Static Trip Number (Read-Only) -->
-              <div>
-                <label class="form-label">
-                  Trip Number
-                </label>
-                <input 
-                  type="text" 
-                  [value]="computedNextTripNumber()" 
-                  readonly 
-                  tabindex="-1"
-                  placeholder="—"
-                  class="form-input text-xs font-mono font-bold bg-slate-50 text-slate-700 cursor-not-allowed select-none"
-                />
-              </div>
 
               <!-- Driver (Auto-Filled from Truck) -->
               <div>
                 <label class="form-label">
-                  Driver <span class="text-rose-500">*</span>
+                  Driver
                 </label>
                 <input 
                   type="text" 
@@ -235,96 +244,16 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
           </div>
         </div>
 
-        <!-- ── SECTION 2: ROUTE & RATES ─────────────────────────────────────── -->
+        <!-- ── 2ND BOX: CASH & ALLOWANCE ───────────────────────────────────── -->
         <div class="card p-5 space-y-4 border border-slate-200">
           <div class="pb-2.5 border-b border-slate-100 flex items-center justify-between">
             <span class="badge badge-brand text-xs font-semibold gap-1.5 py-1 px-2.5">
               <span class="w-4 h-4 rounded-full bg-brand-600 text-white flex items-center justify-center text-[10px] font-bold font-mono">2</span>
-              <span>Route &amp; Rates</span>
+              <span>Cash &amp; Allowance</span>
             </span>
           </div>
 
-          <div class="space-y-3">
-            <!-- Row 1: Origin, Destination, Route Tag -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
-              <app-combobox
-                label="Origin"
-                [required]="true"
-                placeholder="Type or select origin..."
-                [options]="originOptions()"
-                [(value)]="origin"
-              />
-
-              <app-combobox
-                label="Destination"
-                [required]="true"
-                placeholder="Type or select destination..."
-                [options]="destinationOptions()"
-                [(value)]="destination"
-              />
-
-              <!-- Route Tag -->
-              <div>
-                <label class="form-label">Route Tag</label>
-                <select name="routeTag" [(ngModel)]="routeTag" class="form-input text-xs font-semibold cursor-pointer">
-                  <option value="FRONTLOAD">🔵 Frontload</option>
-                  <option value="BACKLOAD">🟣 Backload</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Row 2: Rate Scheme, Truck Rate, Weight (Tons) -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
-              <!-- Rate Scheme -->
-              <div>
-                <label class="form-label">Rate Scheme <span class="text-rose-500">*</span></label>
-                <select 
-                  name="rateType" 
-                  [ngModel]="rateType()" 
-                  (ngModelChange)="rateType.set($event)"
-                  class="form-input text-xs font-semibold cursor-pointer py-2 pl-2.5 pr-7">
-                  <option value="PER_TON">Per-Ton (₱/T)</option>
-                  <option value="FLAT_RATE">Flat Rate (₱)</option>
-                </select>
-              </div>
-
-              <!-- Truck Rate (Dynamic Monetary Formatted Field) -->
-              <div>
-                <label class="form-label">Truck Rate <span class="text-rose-500">*</span></label>
-                <app-currency-field
-                  [value]="truckRate()"
-                  (valueChange)="truckRate.set($event)"
-                  placeholder="0.00"
-                />
-              </div>
-
-              <!-- Weight (Tons) -->
-              <div>
-                <label class="form-label">Weight (Tons) <span class="text-rose-500">*</span></label>
-                <input 
-                  type="number" 
-                  step="0.01"
-                  min="0"
-                  name="weight"
-                  [ngModel]="weight()"
-                  (ngModelChange)="onWeightChange($event)"
-                  [required]="rateType() === 'PER_TON'"
-                  placeholder="0.00"
-                  class="form-input text-xs font-mono font-semibold"
-                  [class.is-error]="!!tonnageError()"
-                />
-                <p *ngIf="tonnageError()" class="form-error-msg">
-                  <span class="material-symbols-outlined text-[13px]">error</span>
-                  <span>{{ tonnageError() }}</span>
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ── SECTION 3: FINANCES & GROSS REVENUE ──────────────────────────── -->
-        <div class="space-y-3">
-          
+          <!-- 1st Row: Previous Carryover at Dispatch Allowance -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <!-- Card 1: Previous Carryover (Configurable / Toggleable) -->
             <div class="card p-4 bg-slate-50/70 border border-slate-200 flex flex-col justify-between">
@@ -358,7 +287,7 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
             <!-- Card 2: Dispatch Allowance (Dynamic Currency Field) -->
             <div class="card p-4 bg-blue-50/30 border border-blue-200/80 flex flex-col justify-between">
               <div class="flex items-center justify-between">
-                <label class="form-label !mb-0 text-blue-950">Dispatch Allowance</label>
+                <label class="form-label !mb-0 text-blue-950">Dispatch Allowance <span class="text-slate-400 font-normal text-[11px]">(Optional)</span></label>
                 <span class="badge badge-brand text-[10px]">Cash Issued</span>
               </div>
               <div class="mt-2.5">
@@ -371,18 +300,6 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
               </div>
             </div>
           </div>
-
-          <!-- Computed Gross Freight Revenue Banner (Identical to Post-Dispatch) -->
-          <div class="card p-4 bg-blue-50/70 border border-blue-100 flex items-center justify-between">
-            <div>
-              <p class="text-[10px] font-bold text-blue-900 uppercase tracking-wider">Gross Freight Revenue</p>
-              <p class="text-xs text-blue-700 font-mono mt-0.5">
-                {{ rateType() === 'PER_TON' ? ((weight() || 0) + 'T × ₱' + ((truckRate() || 0) | number:'1.2-2')) : ('Fixed Rate ₱' + ((truckRate() || 0) | number:'1.2-2')) }}
-              </p>
-            </div>
-            <p class="text-lg font-bold text-blue-950 font-mono tabular-nums">₱{{ calculatedFreightCharge() | number:'1.2-2' }}</p>
-          </div>
-
         </div>
 
       </form>
@@ -401,8 +318,8 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
         <button
           type="button"
           (click)="onSubmitPreDispatch()"
-          [disabled]="!tloNumber.trim() || !dispatchDate || !!tloError() || !!tonnageError() || !selectedPlate() || computedAssignedDriver() === 'Unassigned'"
-          class="btn-primary btn-sm gap-2 cursor-pointer inline-flex items-center justify-center">
+          [disabled]="!selectedPlate() || !dispatchDate || computedAssignedDriver() === 'Unassigned' || !!tloError()"
+          class="btn-primary btn-sm gap-2 cursor-pointer inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
           <span class="material-symbols-outlined text-[18px]">local_shipping</span>
           <span>Dispatch</span>
         </button>
@@ -423,54 +340,19 @@ export class DispatchComponent implements OnInit {
   fleetAssets = this.fleetStore.trucks;
   availableFleetAssets = computed(() => this.fleetAssets().filter(t => t.status === 'Available'));
 
-  private extractUniqueStrings(items: (string | undefined)[]): string[] {
-    const valid = items.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
-    return Array.from(new Set<string>(valid));
-  }
-
-  // Dynamic Self-Learning Database Options (Derived ONLY from saved Firestore trips)
-  clientOptions = computed<string[]>(() => {
-    const saved = this.dispatchStore.trips().map(t => t.client);
-    return this.extractUniqueStrings(saved);
-  });
-
-  originOptions = computed<string[]>(() => {
-    const saved = this.dispatchStore.trips().map(t => t.origin || t.originFrom);
-    const unique = this.extractUniqueStrings(saved);
-    const currentDest = (this.destination() || '').trim().toLowerCase();
-    return currentDest ? unique.filter(opt => opt.trim().toLowerCase() !== currentDest) : unique;
-  });
-
-  destinationOptions = computed<string[]>(() => {
-    const saved = this.dispatchStore.trips().map(t => t.destination || t.destinationTo);
-    const unique = this.extractUniqueStrings(saved);
-    const currentOrig = (this.origin() || '').trim().toLowerCase();
-    return currentOrig ? unique.filter(opt => opt.trim().toLowerCase() !== currentOrig) : unique;
-  });
-
-  // Pre-Dispatch Form Fields (All clean and blank by default)
-  clientName = '';
+  // Pre-Dispatch Form Fields
+  bookingNumber = '';
   tloNumber = '';
   dispatchDate = '';
   selectedPlate = signal<string>('');
-  
-  origin = signal<string>('');
-  destination = signal<string>('');
-  routeTag: RouteTag = 'FRONTLOAD';
   
   // Starting Cash Advance signal
   startingAdvance = signal<number | null>(null);
   applyCarryover = signal<boolean>(true);
 
-  // Reactive Signals for Auto-Math Calculation
-  rateType = signal<RateType>('PER_TON');
-  truckRate = signal<number | null>(null);
-  weight = signal<number | null>(null);
-
   tloError = signal<string>('');
-  tonnageError = signal<string>('');
 
-  // Dynamic Read-Only Trip Number Computed from Selected Truck Asset (Same as Post-Dispatch)
+  // Dynamic Read-Only Trip Number Computed from Selected Truck Asset
   computedNextTripNumber = computed<string>(() => {
     const plate = this.selectedPlate();
     if (!plate) return '—';
@@ -508,7 +390,7 @@ export class DispatchComponent implements OnInit {
     this.applyCarryover.update(v => !v);
   }
 
-  // Dynamic Driver Carryover fetched from FleetStore by Driver Name (Same as Post-Dispatch)
+  // Dynamic Driver Carryover fetched from FleetStore by Driver Name
   driverCarryover = computed<CarryoverBalance | null>(() => {
     if (!this.applyCarryover()) return null;
     const driverName = this.computedAssignedDriver();
@@ -516,19 +398,12 @@ export class DispatchComponent implements OnInit {
     return this.fleetStore.getDriverCOHBalance(driverName);
   });
 
-  // Auto-calculated reactive Gross Freight & Salaries
-  calculatedFreightCharge = computed(() => {
-    return FinanceCalculator.calculateFreight(
-      this.rateType(),
-      this.truckRate() || 0,
-      this.weight() || 0,
-      false, // No reroute fee in pre-dispatch
-      0      // No extra fees in pre-dispatch
-    );
-  });
-
   ngOnInit() {
     this.resetForm();
+  }
+
+  setToday() {
+    this.dispatchDate = new Date().toISOString().split('T')[0];
   }
 
   openPreDispatchModal() {
@@ -542,29 +417,19 @@ export class DispatchComponent implements OnInit {
 
   onAssetSelect(plate: string) {
     this.selectedPlate.set(plate);
-    const asset = this.fleetAssets().find(a => a.plateNumber === plate);
-    if (asset?.tonsCapacity && (this.weight() === null || this.weight() === 0)) {
-      this.weight.set(asset.tonsCapacity);
-    }
-    this.validateTonnage();
-  }
-
-  onWeightChange(val: any) {
-    this.weight.set(val === null || val === '' || isNaN(Number(val)) ? null : Number(val));
-    this.validateTonnage();
   }
 
   validateTLO() {
     const trimmed = (this.tloNumber || '').trim();
     if (!trimmed) {
-      this.tloError.set('TLO# is required');
+      this.tloError.set('');
       return;
     }
     if (!/^\d+$/.test(trimmed)) {
       this.tloError.set('TLO# must contain numeric digits only');
       return;
     }
-    const exists = this.dispatchStore.dispatches().some(d => d.tloNumber === trimmed);
+    const exists = this.dispatchStore.dispatches().some(d => String(d.tloNumber) === trimmed);
     if (exists) {
       this.tloError.set(`TLO# ${trimmed} already exists in database!`);
       return;
@@ -572,43 +437,23 @@ export class DispatchComponent implements OnInit {
     this.tloError.set('');
   }
 
-  validateTonnage() {
-    const w = this.weight();
-    if (w === null || w === undefined || w <= 0) {
-      if (this.rateType() === 'PER_TON') {
-        this.tonnageError.set('Weight must be greater than 0');
-        return;
-      }
-    }
-    this.tonnageError.set('');
-  }
-
   resetForm() {
-    this.clientName = '';
+    this.bookingNumber = '';
     this.tloNumber = '';
-    this.dispatchDate = '';
+    this.dispatchDate = new Date().toISOString().split('T')[0];
     this.selectedPlate.set('');
-    this.origin.set('');
-    this.destination.set('');
-    this.rateType.set('PER_TON');
-    this.truckRate.set(null);
-    this.weight.set(null);
-    this.routeTag = 'FRONTLOAD';
     this.startingAdvance.set(null);
     this.applyCarryover.set(true);
     this.tloError.set('');
-    this.tonnageError.set('');
   }
 
   async onSubmitPreDispatch() {
     this.validateTLO();
-    this.validateTonnage();
     const driverName = this.computedAssignedDriver();
-    if (!this.dispatchDate || this.tloError() || this.tonnageError() || !this.selectedPlate() || driverName === 'Unassigned' || !this.tloNumber.trim()) {
+    if (!this.dispatchDate || !this.selectedPlate() || driverName === 'Unassigned' || !!this.tloError()) {
       return;
     }
 
-    const freight = this.calculatedFreightCharge();
     const helperName = this.computedAssignedHelper();
     const driverMember = this.fleetStore.getCrewByName(driverName);
     const helperMember = helperName !== 'Unassigned' ? this.fleetStore.getCrewByName(helperName) : null;
@@ -634,16 +479,17 @@ export class DispatchComponent implements OnInit {
     const cleanTripNum = rawTripNum !== '—' 
       ? (Number(rawTripNum.replace(/\D/g, '')) || (this.dispatchStore.dispatches().length + 1)) 
       : (this.dispatchStore.dispatches().length + 1);
-    const cleanTlo = Number(this.tloNumber.trim().replace(/\D/g, '')) || 0;
+    const cleanTlo = this.tloNumber.trim() ? (Number(this.tloNumber.trim().replace(/\D/g, '')) || this.tloNumber.trim()) : '';
 
     const newTrip = await this.dispatchStore.addTrip({
-      client: this.clientName.trim() || 'General Client',
+      client: 'Cargill Philippines, Inc.',
+      bookingNumber: this.bookingNumber.trim(),
       tloNumber: cleanTlo,
       tripNumber: cleanTripNum,
       dispatchedDate: this.dispatchDate,
-      originFrom: this.origin(),
-      destinationTo: this.destination(),
-      routeTag: this.routeTag,
+      originFrom: '',
+      destinationTo: '',
+      routeTag: 'FRONTLOAD',
       truck: {
         plateNumber: this.selectedPlate(),
         driver: {
@@ -655,8 +501,8 @@ export class DispatchComponent implements OnInit {
           name: helperMember.name
         } : (helperName !== 'Unassigned' ? { id: 'crew-h-1', name: helperName } : null)
       },
-      truckRate: this.truckRate() || 0,
-      weightTons: this.weight() || 0,
+      truckRate: 0,
+      weightTons: 0,
       cost: initialAdvance,
       costItems: [],
       cohEntries: cohEntries,
@@ -666,19 +512,19 @@ export class DispatchComponent implements OnInit {
         fromTripId: carryover.lastTripId,
         fromTloNumber: carryover.lastTripTloNumber
       } : undefined,
-      freightRevenue: freight,
+      freightRevenue: 0,
       plateNumber: this.selectedPlate(),
       driverName: driverName,
       helperName: helperName !== 'Unassigned' ? helperName : '',
-      origin: this.origin(),
-      destination: this.destination(),
+      origin: '',
+      destination: '',
       commodity: 'Feeds / Raw Materials',
-      rateType: this.rateType(),
-      baseRate: this.truckRate() || 0,
-      tonnage: this.weight() || 0,
+      rateType: 'PER_TON',
+      baseRate: 0,
+      tonnage: 0,
       rerouteFeeApplied: false,
       extraFees: 0,
-      totalFreightCharge: freight,
+      totalFreightCharge: 0,
       driverSalary: 0,
       helperSalary: 0,
       dispatchedAt: new Date(this.dispatchDate).toISOString(),
