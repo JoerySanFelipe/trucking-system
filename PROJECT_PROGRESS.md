@@ -5792,32 +5792,41 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
   - **Firebase Hosting Deployment**: Deployed 48 production assets to live project `porbido-trucking-de12b`.
   - **Live URL**: `https://porbido-trucking-de12b.web.app` (Verified responsive and operational).
 
-- **October 5, 2026 (Pre-Dispatch Entry Modal Overhaul & Booking Number Entity Integration)**:
+- **October 5, 2026 (Pre-Dispatch & Post-Dispatch Booking Number Integration + Enterprise UI Polish)**:
   - **New Entity Property (`Booking #` / `bookingNumber`)**:
     - Added `bookingNumber?: string;` property to `Trip` model in [`trip.models.ts`](file:///c:/kudecode/porbido-trucking/src/app/core/models/trip.models.ts).
     - Integrated `bookingNumber` into [`DispatchStore`](file:///c:/kudecode/porbido-trucking/src/app/core/application/stores/dispatch.store.ts) (`initLiveSync`, `addTrip`, `serializeCleanTripForFirestore`).
-  - **Pre-Dispatch UI Streamlining (2-Box Hierarchy)**:
+  - **Pre-Dispatch UI Streamlining (2-Box Hierarchy)** sa [`dispatch.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/dispatch.component.ts):
     - **Box 1 (Trip & Crew Assignment)**:
       - Row 1: `Dispatch Date` input accompanied by a 1-click `Today` button (`setToday()`).
-      - Row 2: `Booking #` (Optional), `TLO #` (Optional), `Trip #` (Auto-computed read-only).
+      - Row 2: `Booking #`, `TLO #`, `Trip #` (Auto-computed read-only).
       - Row 3: `Truck` (Required dropdown), `Driver` (Auto-filled read-only), `Helper` (Auto-filled read-only).
     - **Box 2 (Cash & Allowance)**:
       - Row 1: `Previous Carryover` (with `[Exclude] / [Apply]` toggle) and `Dispatch Allowance` (Optional dynamic currency field).
-  - **Form Validation & Submit Invariant**:
-    - Strict submit requirement: Only `Truck` selection and `Dispatch Date` are mandatory.
-    - Softened TLO validation so pre-dispatch can proceed without TLO (if empty, writes empty string; if populated, enforces numeric format and duplicate checking).
+    - **Form Validation & Submit Invariant**:
+      - Strict submit requirement: Only `Truck` selection and `Dispatch Date` are mandatory.
+      - Softened TLO validation so pre-dispatch can proceed without TLO (if empty, writes empty string; if populated, enforces numeric format and duplicate checking).
+    - **Modal Interactive Ergonomics & Red Hover Polish**:
+      - Header: Circular X close button (`rounded-full bg-slate-100 text-slate-400 hover:bg-rose-100 hover:text-rose-600`) in [`modal.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/shared/ui-kit/modal/modal.component.ts).
+      - Footer: Cancel button styled with Tailwind important modifiers (`hover:!bg-rose-50 hover:!text-rose-600 hover:!border-rose-300`) to override global `.btn-secondary` hover specificity.
+      - Clean aesthetics: Purged all `(Optional)` text labels and placeholder texts.
+  - **Post-Dispatch Entry Booking Number Integration** sa [`post-dispatch.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/post-dispatch.component.ts):
+    - **Step 1 (Trip Identification)** Layout Overhaul:
+      - Row 1: `Booking #` (4 cols), `TLO #` (4 cols), `Trip Number` (4 cols – read-only).
+      - Row 2: `Client` (6 cols), `Commodity` (4 cols), `Number of Bags` (2 cols).
+    - State & Persistence: Added `bookingNumber` state property, connected to `resetForm()`, and persisted via `onSubmitPostDispatch` to `addTrip` and Cloud Firestore.
   - **Verification**:
-    - Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
+    - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)** across all commits (`f0b4795`, `75608c3`, `ddbb17a`, `73f577a`, `624a598`).
 
 ---
 
 ## 🎯 Next Steps / Immediate Priorities
 
-1. **Billing Lifecycle End-to-End Validation**:
-   - Create new draft batches from `/billing-queue`, submit to `/printed-billing`, and record payments to verify live Firestore persistence across multiple browser sessions.
-2. **Reconciliation Import Verification**:
-   - Upload official Cargill client statement PDF/Excel (`docs/29-50 (1).pdf`) and verify automated discrepancy detection against reconciled Firestore billing batches.
-3. **Crew Payroll Settlement (`/payroll`)**:
-   - Real-world validation of the new A6 Payment Receipt Slip printout with management and crew.
+1. **Pre-Dispatch & Post-Dispatch End-to-End Operational Review**:
+   - Verify newly saved trips in Cloud Firestore displaying `bookingNumber` across Trips Hub (`/trips`) and Trip Details (`/trips/:id`).
+2. **Trips Hub & Table Views Update (if required)**:
+   - Check if `Booking #` needs its own column or badge display in the Ongoing Trips table (`trips.component.ts`) or Completed Trips table (`completed-trips.component.ts`).
+3. **Billing & Reconciliation Verification**:
+   - Verify Billing Queue (`/billing-queue`) and Statements of Account batches with new trips containing booking numbers.
 
 
