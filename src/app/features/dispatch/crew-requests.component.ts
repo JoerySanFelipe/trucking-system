@@ -14,9 +14,9 @@ import { RateType, RouteTag, PendingDriverSubmission } from '../../core/models/t
     <div class="w-full space-y-6 animate-fade-in-up max-w-5xl mx-auto pb-12">
       <!-- ── Back to Hub Navigation ────────────────────────────────────────────── -->
       <div>
-        <a routerLink="/dispatch" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors mb-2">
+        <a routerLink="/pre-dispatch" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors mb-2">
           <span class="material-symbols-outlined text-[16px]">arrow_back</span>
-          <span>Back to Dispatch Hub</span>
+          <span>Back to Pre-Dispatch</span>
         </a>
         <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">Crew Floating Requests</h1>
         <p class="text-sm text-slate-500 mt-0.5 font-medium">Review and approve driver-initiated TLO requests from mobile.</p>
@@ -465,6 +465,6 @@ export class CrewRequestsComponent implements OnInit {
       this.tmsService.removePendingSubmission(req.id);
     }
 
-    this.router.navigate(['/trips']);
+    this.router.navigate(['/ongoing-trips']);
   }
 }

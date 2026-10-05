@@ -28,7 +28,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
       <!-- ── Top Navigation & Page Header ────────────────────────────────────── -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <a routerLink="/dispatch" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors mb-2">
+          <a routerLink="/pre-dispatch" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors mb-2">
             <span class="material-symbols-outlined text-[16px]">arrow_back</span>
             <span>Back</span>
           </a>
@@ -599,7 +599,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
         <!-- ── SUBMIT BUTTON & CONTROLS ────────────────────────────────────────── -->
         <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
           <!-- Cancel Button -->
-          <a routerLink="/dispatch" class="btn-secondary btn-md cursor-pointer">
+          <a routerLink="/pre-dispatch" class="btn-secondary btn-md cursor-pointer">
             Cancel
           </a>
 
@@ -1041,6 +1041,6 @@ export class PostDispatchComponent implements OnInit {
       });
     }
 
-    this.router.navigate(['/trips']);
+    this.router.navigate(['/ongoing-trips']);
   }
 }

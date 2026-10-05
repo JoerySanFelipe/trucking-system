@@ -6,12 +6,28 @@ export const routes: Routes = [
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
   { path: 'login', loadComponent: () => import('./features/auth/login.component').then(m => m.LoginComponent) },
   { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent) },
-  { path: 'dispatch', loadComponent: () => import('./features/dispatch/dispatch.component').then(m => m.DispatchComponent) },
-  { path: 'dispatch/post-dispatch', loadComponent: () => import('./features/dispatch/post-dispatch.component').then(m => m.PostDispatchComponent) },
-  { path: 'dispatch/crew-requests', loadComponent: () => import('./features/dispatch/crew-requests.component').then(m => m.CrewRequestsComponent) },
-  { path: 'trips', loadComponent: () => import('./features/trips/trips.component').then(m => m.TripsComponent) },
-  { path: 'trips/:id', loadComponent: () => import('./features/trips/trip-details.component').then(m => m.TripDetailsComponent) },
-  { path: 'trips/:id/edit', loadComponent: () => import('./features/trips/edit-trip.component').then(m => m.EditTripComponent) },
+  
+  // Pre-Dispatch Routes
+  { path: 'pre-dispatch', loadComponent: () => import('./features/dispatch/dispatch.component').then(m => m.DispatchComponent) },
+  { path: 'pre-dispatch/post-dispatch', loadComponent: () => import('./features/dispatch/post-dispatch.component').then(m => m.PostDispatchComponent) },
+  { path: 'pre-dispatch/crew-requests', loadComponent: () => import('./features/dispatch/crew-requests.component').then(m => m.CrewRequestsComponent) },
+  
+  // Legacy Dispatch Redirects
+  { path: 'dispatch', redirectTo: 'pre-dispatch', pathMatch: 'full' },
+  { path: 'dispatch/post-dispatch', redirectTo: 'pre-dispatch/post-dispatch', pathMatch: 'full' },
+  { path: 'dispatch/crew-requests', redirectTo: 'pre-dispatch/crew-requests', pathMatch: 'full' },
+  { path: 'post-dispatch', redirectTo: 'pre-dispatch/post-dispatch', pathMatch: 'full' },
+  
+  // Ongoing Trips Routes
+  { path: 'ongoing-trips', loadComponent: () => import('./features/trips/trips.component').then(m => m.TripsComponent) },
+  { path: 'trips', redirectTo: 'ongoing-trips', pathMatch: 'full' },
+  
+  // Trip Overview & Edit Routes
+  { path: 'trip-overview/:id', loadComponent: () => import('./features/trips/trip-details.component').then(m => m.TripDetailsComponent) },
+  { path: 'trip-overview/:id/edit', loadComponent: () => import('./features/trips/edit-trip.component').then(m => m.EditTripComponent) },
+  { path: 'trips/:id', redirectTo: (route) => `/trip-overview/${route.params['id']}` },
+  { path: 'trips/:id/edit', redirectTo: (route) => `/trip-overview/${route.params['id']}/edit` },
+  
   { path: 'completed-trips', loadComponent: () => import('./features/trips/completed-trips.component').then(m => m.CompletedTripsComponent) },
   { path: 'billings', loadComponent: () => import('./features/sales/sales-kanban.component').then(m => m.SalesKanbanComponent) },
   { path: 'reconciliation', loadComponent: () => import('./features/sales/reconciliation.component').then(m => m.ReconciliationComponent) },

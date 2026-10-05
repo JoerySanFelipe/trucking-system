@@ -42,7 +42,7 @@ import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal
         <span class="material-symbols-outlined text-[48px] text-slate-300 mx-auto">search_off</span>
         <h2 class="text-lg font-bold text-slate-900">Trip Record Not Found</h2>
         <p class="text-xs text-slate-400">The requested trip details could not be located in active dispatches.</p>
-        <a routerLink="/trips" class="btn-primary text-xs inline-flex items-center gap-2 mt-2">
+        <a routerLink="/ongoing-trips" class="btn-primary text-xs inline-flex items-center gap-2 mt-2">
           <span class="material-symbols-outlined text-[18px]">arrow_back</span>
           <span>Return to Trips Hub</span>
         </a>
@@ -1412,7 +1412,7 @@ export class TripDetailsComponent implements OnInit {
     if (window.history.length > 1) {
       this.location.back();
     } else {
-      this.router.navigate(['/trips']);
+      this.router.navigate(['/ongoing-trips']);
     }
   }
 
@@ -1556,7 +1556,7 @@ export class TripDetailsComponent implements OnInit {
     this.isActionMenuOpen.set(false);
     const t = this.trip();
     if (t) {
-      this.router.navigate(['/trips', t.id, 'edit']);
+      this.router.navigate(['/trip-overview', t.id, 'edit']);
     }
   }
 
@@ -1578,7 +1578,7 @@ export class TripDetailsComponent implements OnInit {
     if (!t) return;
     await this.dispatchStore.deleteTrip(t.id);
     this.closeDeleteTripModal();
-    this.router.navigate(['/trips']);
+    this.router.navigate(['/ongoing-trips']);
   }
 
   openBillingModal() {
@@ -1591,7 +1591,7 @@ export class TripDetailsComponent implements OnInit {
       this.dispatchStore.updateBillingStatus(t.id, 'READY_TO_BILL');
       this.tmsService.approveForBilling(t.id);
       this.isBillingModalOpen.set(false);
-      this.router.navigate(['/trips']);
+      this.router.navigate(['/ongoing-trips']);
     }
   }
 

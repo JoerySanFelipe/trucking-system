@@ -59,7 +59,7 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
             <p class="text-xs text-slate-500 font-normal leading-relaxed mb-6">Encode and reconcile finished or historical backlogged trips.</p>
           </div>
           <a 
-            routerLink="/dispatch/post-dispatch" 
+            routerLink="/pre-dispatch/post-dispatch" 
             class="btn-secondary btn-sm w-full gap-2 text-center cursor-pointer inline-flex items-center justify-center">
             <span class="material-symbols-outlined text-[18px]">history_edu</span>
             <span>Encode Completed Trip</span>
@@ -82,7 +82,7 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
           </div>
 
           <a 
-            routerLink="/dispatch/crew-requests" 
+            routerLink="/pre-dispatch/crew-requests" 
             class="btn-secondary btn-sm w-full gap-2 text-center cursor-pointer inline-flex items-center justify-center">
             <span class="material-symbols-outlined text-[18px]">pending_actions</span>
             <span>Review Queue</span>
@@ -541,6 +541,6 @@ export class DispatchComponent implements OnInit {
     } catch {}
 
     this.closePreDispatchModal();
-    this.router.navigate(['/trips', newTrip.id]);
+    this.router.navigate(['/trip-overview', newTrip.id]);
   }
 }

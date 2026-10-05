@@ -92,20 +92,20 @@ interface NavItem {
           <span *ngIf="isCollapsed()" class="tooltip-text">Dashboard</span>
         </a>
 
-        <!-- Dispatch -->
-        <a routerLink="/dispatch"
+        <!-- Pre-Dispatch -->
+        <a routerLink="/pre-dispatch"
            routerLinkActive="active"
            (click)="closeMobileMenu()"
            class="nav-item group tooltip-trigger">
           <div class="flex-shrink-0 w-5 h-5 flex items-center justify-center">
             <span class="material-symbols-outlined text-[20px] transition-transform duration-150 group-hover:scale-110">local_shipping</span>
           </div>
-          <span *ngIf="!isCollapsed()" class="ml-2.5 text-sm font-medium truncate animate-fade-in">Dispatch</span>
-          <span *ngIf="isCollapsed()" class="tooltip-text">Dispatch</span>
+          <span *ngIf="!isCollapsed()" class="ml-2.5 text-sm font-medium truncate animate-fade-in">Pre-Dispatch</span>
+          <span *ngIf="isCollapsed()" class="tooltip-text">Pre-Dispatch</span>
         </a>
 
         <!-- Ongoing Trips -->
-        <a routerLink="/trips"
+        <a routerLink="/ongoing-trips"
            routerLinkActive="active"
            (click)="closeMobileMenu()"
            class="nav-item group tooltip-trigger">

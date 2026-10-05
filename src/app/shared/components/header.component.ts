@@ -33,15 +33,15 @@ import { TmsService } from '../../core/services/tms.service';
               <span class="material-symbols-outlined text-[18px]">dashboard</span>
               <span>Dashboard</span>
             </a>
-            <a routerLink="/dispatch" routerLinkActive="bg-[#F1F4FF] text-[#3361FF] font-semibold"
+            <a routerLink="/pre-dispatch" routerLinkActive="bg-[#F1F4FF] text-[#3361FF] font-semibold"
                class="px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-[#3361FF] hover:bg-slate-50 transition-colors inline-flex items-center gap-1.5">
               <span class="material-symbols-outlined text-[18px]">local_shipping</span>
-              <span>Dispatch Entry</span>
+              <span>Pre-Dispatch</span>
             </a>
-            <a routerLink="/trips" routerLinkActive="bg-[#F1F4FF] text-[#3361FF] font-semibold"
+            <a routerLink="/ongoing-trips" routerLinkActive="bg-[#F1F4FF] text-[#3361FF] font-semibold"
                class="px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-[#3361FF] hover:bg-slate-50 transition-colors inline-flex items-center gap-1.5">
               <span class="material-symbols-outlined text-[18px]">alt_route</span>
-              <span>Trips & PODs</span>
+              <span>Ongoing Trips</span>
             </a>
             <a routerLink="/billings" routerLinkActive="bg-[#F1F4FF] text-[#3361FF] font-semibold"
                class="px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-[#3361FF] hover:bg-slate-50 transition-colors inline-flex items-center gap-1.5">

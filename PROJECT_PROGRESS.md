@@ -42,10 +42,10 @@
 | :------------------- | :----------------- | :----------------------------------------------------------------------------------------------------------------------- | :---------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Auth**             | `/login`           | [login.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/auth/login.component.ts)                      |  ✅ Active  | Role-based login UI & auth state                                                                                                                                                                                       |
 | **Dashboard**        | `/dashboard`       | [dashboard.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/dashboard/dashboard.component.ts)         |  ✅ Active  | Executive KPI cards, active fleet counts, quick dispatch link                                                                                                                                                          |
-| **Dispatch**         | `/dispatch`        | [dispatch.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/dispatch.component.ts)            | ✅ Complete | Single-page layout, Catch-up mode toggle, Pending Submissions banner implemented                                                                                                                                       |
-| **Trips Hub**        | `/trips`           | [trips.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trips.component.ts)                     | ✅ Complete | Operation-centric Ongoing Trips table, 10 columns, operational filtering, no financial clutter                                                                                                                         |
+| **Pre-Dispatch**     | `/pre-dispatch`    | [dispatch.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/dispatch.component.ts)            | ✅ Complete | Single-page layout, Catch-up mode toggle, Pending Submissions banner implemented                                                                                                                                       |
+| **Ongoing Trips**    | `/ongoing-trips`   | [trips.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trips.component.ts)                     | ✅ Complete | Operation-centric Ongoing Trips table, 10 columns, operational filtering, no financial clutter                                                                                                                         |
 | **Completed Trips**  | `/completed-trips` | [completed-trips.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/trips/completed-trips.component.ts) | ✅ Complete | Financial & liquidation processing table (Gross Freight, Debits, COH Balance, Net Income, Billing Readiness)                                                                                                           |
-| **Trip Details**     | `/trips/:id`       | [trip-details.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trip-details.component.ts)       | ✅ Complete | Hero header, 4-tab console (Overview, Cash Ledger, Documents, Financials). Official Multi-Page Audit Dossier PDF (Portrait Folio) & 3-Tab Excel export (.xlsx) with embedded POD and receipt galleries, COH ledger reconciliation, P&L statement, and multi-tier management sign-offs. |
+| **Trip Overview**    | `/trip-overview/:id` | [trip-details.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trip-details.component.ts)       | ✅ Complete | Hero header, 4-tab console (Overview, Cash Ledger, Documents, Financials). Official Multi-Page Audit Dossier PDF (Portrait Folio) & 3-Tab Excel export (.xlsx) with embedded POD and receipt galleries, COH ledger reconciliation, P&L statement, and multi-tier management sign-offs. |
 | **Sales & Billings** | `/billings`        | [sales-kanban.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/sales/sales-kanban.component.ts)       |  ✅ Active  | Cargill TLO Kanban Board (`Dispatched` → `In Transit` → `POD Review` → `Billed`)                                                                                                                                       |
 | **Billing Queue**    | `/billing-queue`   | [billing-queue.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/billing/billing-queue.component.ts)   |  ✅ Active  | Unbilled trips batching console, multi-select, automated gross weight and freight calculation into Draft SOA batches                                                                                                   |
 | **Draft Billings**   | `/draft-billing`   | [draft-billing.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/billing/draft-billing.component.ts)   |  ✅ Active  | Draft Statement of Account workspace, itemized trip preview, submission to final lock, Cloud Firestore persistence                                                                                                     |
@@ -5840,16 +5840,40 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
   - **Verification**:
     - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
 
+- **October 5, 2026 (Semantic URL & Route Architecture Overhaul: `/pre-dispatch`, `/ongoing-trips`, `/trip-overview/:id`)**:
+  - **URL Semantic Re-alignment**:
+    - Replaced `/dispatch` with **`/pre-dispatch`** (aligning URL pathname directly with the Pre-Dispatch modal and console).
+    - Replaced `/trips` with **`/ongoing-trips`** (aligning with navigation labels and operational table scope).
+    - Replaced `/trips/:id` with **`/trip-overview/:id`** and `/trips/:id/edit` with **`/trip-overview/:id/edit`**.
+  - **Zero-Breakage Backward-Compatible Redirects ([`app.routes.ts`](file:///c:/kudecode/porbido-trucking/src/app/app.routes.ts))**:
+    - Configured seamless redirects for legacy paths:
+      - `/dispatch` → `/pre-dispatch`
+      - `/dispatch/post-dispatch` → `/pre-dispatch/post-dispatch`
+      - `/dispatch/crew-requests` → `/pre-dispatch/crew-requests`
+      - `/post-dispatch` → `/pre-dispatch/post-dispatch`
+      - `/trips` → `/ongoing-trips`
+      - `/trips/:id` → `/trip-overview/:id` (functional parameter mapping)
+      - `/trips/:id/edit` → `/trip-overview/:id/edit`
+  - **Complete System-Wide RouterLink & Navigation Harmonization**:
+    - **Sidebar Navigation ([`sidebar.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/shared/components/sidebar.component.ts))**: Updated links and tooltips to `/pre-dispatch` and `/ongoing-trips`.
+    - **Header Navigation ([`header.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/shared/components/header.component.ts))**: Updated desktop links and labels to `Pre-Dispatch` (`/pre-dispatch`) and `Ongoing Trips` (`/ongoing-trips`).
+    - **Dashboard ([`dashboard.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dashboard/dashboard.component.ts))**: Updated `New Dispatch` links, `Review PODs` quick action, `View All Operations` link, and table row `Manage` buttons to `/trip-overview/:id`.
+    - **Ongoing Trips Console ([`trips.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trips.component.ts))**: Updated "Create New Dispatch" button to `/pre-dispatch` and `navigateToTrip` to `/trip-overview/:id`.
+    - **Trip Overview Console ([`trip-details.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trip-details.component.ts))**: Updated back links, delete trip redirect, and mark-for-billing redirect to `/ongoing-trips`, and edit trip navigation to `/trip-overview/:id/edit`.
+    - **Edit Trip Console ([`edit-trip.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/edit-trip.component.ts))**: Updated `goBack` and `onSave` redirects to `/trip-overview/:id`.
+    - **Completed Trips ([`completed-trips.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/completed-trips.component.ts))**: Updated `navigateToTrip` to `/trip-overview/:id`.
+    - **Dispatch & Post-Dispatch ([`dispatch.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/dispatch.component.ts), [`post-dispatch.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/post-dispatch.component.ts), [`crew-requests.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/crew-requests.component.ts))**: Updated back links, subroute links, and post-creation redirects to `/trip-overview/:id` and `/ongoing-trips`.
+  - **Verification**:
+    - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
+
 ---
 
 ## 🎯 Next Steps / Immediate Priorities
 
-1. **Pre-Dispatch & Post-Dispatch End-to-End Operational Review**:
-   - Verify newly saved trips in Cloud Firestore displaying clean blank representation across Trips Hub (`/trips`) and Trip Details (`/trips/:id`).
-2. **Trips Hub & Table Views Update (if required)**:
-   - Check if `Booking #` needs its own column or badge display in the Ongoing Trips table (`trips.component.ts`) or Completed Trips table (`completed-trips.component.ts`).
-3. **Billing & Reconciliation Verification**:
-   - Verify Billing Queue (`/billing-queue`) and Statements of Account batches with new trips containing booking numbers.
+1. **User Verification**:
+   - Confirm in browser that navigating to `http://localhost:4200/pre-dispatch`, `http://localhost:4200/ongoing-trips`, and `http://localhost:4200/trip-overview/:id` operates cleanly.
+2. **Review Further Features**:
+   - Await user instructions for next feature or UI enhancement.
 
 
 

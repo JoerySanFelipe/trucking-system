@@ -663,7 +663,7 @@ export class CompletedTripsComponent {
 
   navigateToTrip(tripId: string) {
     if (tripId) {
-      this.router.navigate(['/trips', tripId]);
+      this.router.navigate(['/trip-overview', tripId]);
     }
   }
 }

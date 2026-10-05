@@ -36,7 +36,7 @@ import { ReportExportService } from '../../core/services/report-export.service';
         </div>
 
         <div class="flex items-center gap-3">
-          <a routerLink="/dispatch" class="btn-primary btn-sm gap-2 inline-flex items-center cursor-pointer shadow-xs">
+          <a routerLink="/pre-dispatch" class="btn-primary btn-sm gap-2 inline-flex items-center cursor-pointer shadow-xs">
             <span class="material-symbols-outlined text-[18px]">add</span>
             <span>Create New Dispatch</span>
           </a>
@@ -536,7 +536,7 @@ export class TripsComponent {
 
   navigateToTrip(tripId: string) {
     if (tripId) {
-      this.router.navigate(['/trips', tripId]);
+      this.router.navigate(['/trip-overview', tripId]);
     }
   }
 

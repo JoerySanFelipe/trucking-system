@@ -20,7 +20,7 @@ import { SkeletonComponent } from '../../shared/ui-kit/skeleton/skeleton.compone
         </div>
         <div class="hidden sm:flex items-center gap-2">
           <span class="text-xs text-slate-400 font-medium">{{ today }}</span>
-          <a routerLink="/dispatch"
+          <a routerLink="/pre-dispatch"
              class="btn-primary text-sm inline-flex items-center gap-1.5 shadow-xs">
             <span class="material-symbols-outlined text-[18px]">add</span>
             <span>New Dispatch</span>
@@ -181,7 +181,7 @@ import { SkeletonComponent } from '../../shared/ui-kit/skeleton/skeleton.compone
               <span>Quick Actions</span>
             </h2>
             <div class="space-y-2">
-              <a routerLink="/dispatch"
+              <a routerLink="/pre-dispatch"
                  class="flex items-center gap-3 p-3 rounded-xl border border-slate-100 hover:border-brand-200 hover:bg-brand-50 transition-all group cursor-pointer">
                 <div class="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-brand-600 group-hover:scale-105 transition-transform shrink-0">
                   <span class="material-symbols-outlined text-[18px]">add_circle</span>
@@ -191,7 +191,7 @@ import { SkeletonComponent } from '../../shared/ui-kit/skeleton/skeleton.compone
                   <p class="text-[10px] text-slate-400">Assign truck & calculate rate</p>
                 </div>
               </a>
-              <a routerLink="/trips"
+              <a routerLink="/ongoing-trips"
                  class="flex items-center gap-3 p-3 rounded-xl border border-slate-100 hover:border-emerald-200 hover:bg-emerald-50 transition-all group cursor-pointer">
                 <div class="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 group-hover:scale-105 transition-transform shrink-0">
                   <span class="material-symbols-outlined text-[18px]">task_alt</span>
@@ -223,7 +223,7 @@ import { SkeletonComponent } from '../../shared/ui-kit/skeleton/skeleton.compone
             <h2 class="text-base font-bold text-[#262B35]">Recent Dispatches</h2>
             <p class="text-xs text-slate-400 font-medium mt-0.5">Live trip operations records</p>
           </div>
-          <a routerLink="/trips" class="btn-ghost text-xs inline-flex items-center gap-1">
+          <a routerLink="/ongoing-trips" class="btn-ghost text-xs inline-flex items-center gap-1">
             <span>View All Operations</span>
             <span class="material-symbols-outlined text-[14px]">chevron_right</span>
           </a>
@@ -277,7 +277,7 @@ import { SkeletonComponent } from '../../shared/ui-kit/skeleton/skeleton.compone
                     </span>
                   </td>
                   <td class="text-right">
-                    <a [routerLink]="['/trips', trip.id || trip.tloNumber]" class="btn-secondary text-xs px-3 py-1.5 cursor-pointer">Manage</a>
+                    <a [routerLink]="['/trip-overview', trip.id || trip.tloNumber]" class="btn-secondary text-xs px-3 py-1.5 cursor-pointer">Manage</a>
                   </td>
                 </tr>
                 <tr *ngIf="dispatchStore.trips().length === 0">

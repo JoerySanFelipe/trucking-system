@@ -718,7 +718,7 @@ export class EditTripComponent implements OnInit {
 
   goBack() {
     if (this.tripId()) {
-      this.router.navigate(['/trips', this.tripId()]);
+      this.router.navigate(['/trip-overview', this.tripId()]);
     } else {
       this.location.back();
     }
@@ -1064,7 +1064,7 @@ export class EditTripComponent implements OnInit {
         );
       }
 
-      this.router.navigate(['/trips', this.tripId()]);
+      this.router.navigate(['/trip-overview', this.tripId()]);
     } catch (err) {
       console.error('Failed to update trip:', err);
     } finally {
