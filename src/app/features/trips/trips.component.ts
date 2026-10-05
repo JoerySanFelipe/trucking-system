@@ -256,8 +256,8 @@ import { ReportExportService } from '../../core/services/report-export.service';
                 <!-- Col 2: Client -->
                 <td class="text-left">
                   <div class="flex flex-col max-w-[180px]">
-                    <span class="text-xs font-semibold text-slate-900 truncate" title="{{ trip.client || 'Cargill Philippines, Inc.' }}">
-                      {{ trip.client || 'Cargill Philippines, Inc.' }}
+                    <span class="text-xs font-semibold text-slate-900 truncate" title="{{ trip.client || '—' }}">
+                      {{ trip.client || '—' }}
                     </span>
                   </div>
                 </td>
@@ -265,7 +265,7 @@ import { ReportExportService } from '../../core/services/report-export.service';
                 <!-- Col 3: TLO # (Pure number, Trip# below) -->
                 <td class="text-left">
                   <div class="flex flex-col">
-                    <span class="text-brand-600 font-bold font-mono text-xs tracking-tight">{{ trip.tloNumber }}</span>
+                    <span class="text-brand-600 font-bold font-mono text-xs tracking-tight">{{ trip.tloNumber || '—' }}</span>
                     <span class="form-hint !text-[11px] font-mono block mt-0.5">
                       {{ trip.tripNumber ? 'Trip #' + trip.tripNumber : '—' }}
                     </span>
@@ -283,8 +283,13 @@ import { ReportExportService } from '../../core/services/report-export.service';
                         🔵 Frontload
                       </span>
                     </div>
-                    <span class="font-semibold text-slate-900 text-xs leading-snug truncate block" title="{{ trip.origin || trip.originFrom }} → {{ trip.destination || trip.destinationTo }}">
-                      {{ trip.origin || trip.originFrom }} <span class="text-slate-400 font-normal">➔</span> {{ trip.destination || trip.destinationTo }}
+                    <span class="font-semibold text-slate-900 text-xs leading-snug truncate block" title="{{ (trip.origin || trip.originFrom) ? ((trip.origin || trip.originFrom) + ' ➔ ' + (trip.destination || trip.destinationTo)) : 'Unassigned' }}">
+                      <ng-container *ngIf="(trip.origin || trip.originFrom) || (trip.destination || trip.destinationTo); else noRoute">
+                        {{ trip.origin || trip.originFrom || '—' }} <span class="text-slate-400 font-normal">➔</span> {{ trip.destination || trip.destinationTo || '—' }}
+                      </ng-container>
+                      <ng-template #noRoute>
+                        <span class="text-slate-400 font-normal italic">Unassigned</span>
+                      </ng-template>
                     </span>
                   </div>
                 </td>

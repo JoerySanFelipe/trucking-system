@@ -478,7 +478,7 @@ export class DispatchComponent implements OnInit {
     const cleanTlo = this.tloNumber.trim() ? (Number(this.tloNumber.trim().replace(/\D/g, '')) || this.tloNumber.trim()) : '';
 
     const newTrip = await this.dispatchStore.addTrip({
-      client: 'Cargill Philippines, Inc.',
+      client: '',
       bookingNumber: this.bookingNumber.trim(),
       tloNumber: cleanTlo,
       tripNumber: cleanTripNum,
@@ -514,7 +514,7 @@ export class DispatchComponent implements OnInit {
       helperName: helperName !== 'Unassigned' ? helperName : '',
       origin: '',
       destination: '',
-      commodity: 'Feeds / Raw Materials',
+      commodity: '',
       rateType: 'PER_TON',
       baseRate: 0,
       tonnage: 0,

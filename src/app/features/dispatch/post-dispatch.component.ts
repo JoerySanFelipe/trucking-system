@@ -965,7 +965,7 @@ export class PostDispatchComponent implements OnInit {
       bookingNumber: this.bookingNumber.trim(),
       tloNumber: cleanTlo,
       tripNumber: cleanTripNum,
-      client: this.clientName || 'General Client',
+      client: this.clientName.trim() || '',
       dispatchedDate: formattedDispatchDate,
       deliveredDate: formattedDeliveredDate,
       origin: this.origin().trim(),

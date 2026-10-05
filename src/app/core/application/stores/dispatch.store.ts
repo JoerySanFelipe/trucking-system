@@ -63,9 +63,9 @@ export class DispatchStore {
           ? (typeof t.tripNumber === 'number' ? t.tripNumber : (Number(String(t.tripNumber).replace(/\D/g, '')) || undefined))
           : undefined;
 
-        const cleanTloNumber = t.tloNumber !== undefined && t.tloNumber !== null
+        const cleanTloNumber = (t.tloNumber !== undefined && t.tloNumber !== null && t.tloNumber !== '' && t.tloNumber !== 0)
           ? (typeof t.tloNumber === 'number' ? t.tloNumber : (Number(String(t.tloNumber).replace(/\D/g, '')) || t.tloNumber))
-          : 0;
+          : '';
 
         const plate = t.truck?.plateNumber || t.plateNumber || '';
         const drv = t.truck?.driver || { id: 'crew-d-1', name: t.driverName || 'Driver' };
@@ -77,7 +77,7 @@ export class DispatchStore {
         const dest = t.route?.destination || t.destination || t.destinationTo || '';
         const rTag = t.route?.routeTag || t.routeTag || 'FRONTLOAD';
 
-        const commodity = t.cargo?.commodity || t.commodity || 'Feeds / Raw Materials';
+        const commodity = t.cargo?.commodity || t.commodity || '';
         const bagCount = Number(t.cargo?.bagCount ?? t.bagCount ?? 0);
         const tons = Number(t.cargo?.tonnage ?? t.weightTons ?? t.tonnage ?? 0);
 
@@ -126,7 +126,7 @@ export class DispatchStore {
           bookingNumber: t.bookingNumber || '',
           tripNumber: cleanTripNumber,
           tloNumber: cleanTloNumber,
-          client: t.client || 'Cargill Philippines, Inc.',
+          client: t.client || '',
           dispatchedDate: t.dispatchedDate || t.dispatchedAt?.split('T')[0] || '',
           deliveredDate: t.deliveredDate || t.deliveredAt?.split('T')[0] || '',
           status: t.status || 'DISPATCHED',
@@ -295,19 +295,19 @@ export class DispatchStore {
     const driver = tripData.truck?.driver || { id: 'crew-001', name: tripData.driverName || 'Driver' };
     const helper = tripData.truck?.helper ?? (tripData.helperName ? { id: 'crew-002', name: tripData.helperName } : null);
 
-    // Ensure tripNumber and tloNumber are strictly numeric (only numbers saved to database)
+    // Ensure tripNumber and tloNumber are strictly numeric or clean string if provided
     const cleanTlo = typeof tripData.tloNumber === 'number'
-      ? tripData.tloNumber
-      : (Number(String(tripData.tloNumber || '').replace(/\D/g, '')) || 0);
+      ? (tripData.tloNumber === 0 ? '' : tripData.tloNumber)
+      : (tripData.tloNumber ? (Number(String(tripData.tloNumber).replace(/\D/g, '')) || tripData.tloNumber) : '');
 
     const cleanTripNum = typeof tripData.tripNumber === 'number'
       ? tripData.tripNumber
       : (Number(String(tripData.tripNumber || '').replace(/\D/g, '')) || (this.trips().length + 1));
 
-    const orig = tripData.route?.origin || tripData.originFrom || tripData.origin || 'Subic Port';
-    const dest = tripData.route?.destination || tripData.destinationTo || tripData.destination || 'Cargill Pulilan Feeds Mill';
+    const orig = tripData.route?.origin || tripData.originFrom || tripData.origin || '';
+    const dest = tripData.route?.destination || tripData.destinationTo || tripData.destination || '';
     const rTag = tripData.route?.routeTag || tripData.routeTag || 'FRONTLOAD';
-    const commodity = tripData.cargo?.commodity || tripData.commodity || 'Feeds / Raw Materials';
+    const commodity = tripData.cargo?.commodity || tripData.commodity || '';
     const bagCount = Number(tripData.cargo?.bagCount ?? tripData.bagCount ?? 0);
 
     const fullTrip: Trip = {
@@ -315,7 +315,7 @@ export class DispatchStore {
       bookingNumber: tripData.bookingNumber?.trim() || '',
       tripNumber: cleanTripNum,
       tloNumber: cleanTlo,
-      client: tripData.client || 'Cargill Philippines, Inc.',
+      client: tripData.client || '',
       dispatchedDate: tripData.dispatchedDate || tripData.dispatchedAt?.split('T')[0] || new Date().toISOString().split('T')[0],
       deliveredDate: tripData.deliveredDate || tripData.deliveredAt?.split('T')[0] || '',
       status: tripData.status || 'DISPATCHED',
@@ -433,7 +433,7 @@ export class DispatchStore {
 
           if (updates.commodity !== undefined || updates.bagCount !== undefined || updates.weightTons !== undefined || updates.tonnage !== undefined || updates.cargo !== undefined) {
             merged.cargo = {
-              commodity: updates.cargo?.commodity ?? updates.commodity ?? merged.cargo?.commodity ?? merged.commodity ?? 'Feeds / Raw Materials',
+              commodity: updates.cargo?.commodity ?? updates.commodity ?? merged.cargo?.commodity ?? merged.commodity ?? '',
               bagCount: Number(updates.cargo?.bagCount ?? updates.bagCount ?? merged.cargo?.bagCount ?? merged.bagCount ?? 0),
               tonnage: Number(updates.cargo?.tonnage ?? updates.weightTons ?? updates.tonnage ?? merged.cargo?.tonnage ?? merged.tonnage ?? 0)
             };
@@ -535,11 +535,11 @@ export class DispatchStore {
       ? { id: t.truck.helper.id || 'crew-h-1', name: t.truck.helper.name }
       : (t.helperName && t.helperName !== 'Unassigned' && t.helperName !== 'None' ? { id: 'crew-h-1', name: t.helperName } : null);
 
-    const orig = t.route?.origin || t.origin || t.originFrom || 'Subic Port';
-    const dest = t.route?.destination || t.destination || t.destinationTo || 'Cargill Pulilan Feeds Mill';
+    const orig = t.route?.origin || t.origin || t.originFrom || '';
+    const dest = t.route?.destination || t.destination || t.destinationTo || '';
     const rTag = t.route?.routeTag || t.routeTag || 'FRONTLOAD';
 
-    const commodity = t.cargo?.commodity || t.commodity || 'Feeds / Raw Materials';
+    const commodity = t.cargo?.commodity || t.commodity || '';
     const bagCount = Number(t.cargo?.bagCount ?? t.bagCount ?? 0);
     const tons = Number(t.cargo?.tonnage ?? t.weightTons ?? t.tonnage ?? 0);
 
@@ -579,7 +579,7 @@ export class DispatchStore {
       bookingNumber: t.bookingNumber ? String(t.bookingNumber).trim() : null,
       tloNumber: t.tloNumber ? (Number(t.tloNumber) || t.tloNumber) : '',
       tripNumber: Number(t.tripNumber) || 1,
-      client: t.client || 'Cargill Philippines, Inc.',
+      client: t.client || '',
       dispatchedDate: t.dispatchedDate || '',
       deliveredDate: t.deliveredDate || '',
       status: t.status || 'DISPATCHED',

@@ -5821,15 +5821,35 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
   - **Verification**:
     - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)** across all commits (`f0b4795`, `75608c3`, `ddbb17a`, `73f577a`, `624a598`, `b5cc293`).
 
+- **October 5, 2026 (Elimination of Phantom Fallback Defaults & Clean Blank Field Representation)**:
+  - **Root-Cause Resolution for Phantom Data**:
+    - Discovered that unpopulated non-required trip fields (Client, Commodity, Origin, Destination, TLO) were receiving hardcoded fallback strings (`'Cargill Philippines, Inc.'`, `'Feeds / Raw Materials'`, `'Subic Port'`, `'Cargill Pulilan Feeds Mill'`) during `addTrip`, `updateTrip`, `initLiveSync`, and `serializeCleanTripForFirestore` in [`dispatch.store.ts`](file:///c:/kudecode/porbido-trucking/src/app/core/application/stores/dispatch.store.ts).
+    - In addition, numeric coercion of empty string TLOs (`cleanTlo || 0`) was converting empty TLO inputs into `0`.
+  - **Clean-Slate Persistence in DispatchStore & Forms**:
+    - **`DispatchStore`**: Purged all synthetic default strings from `initLiveSync`, `addTrip`, `updateTrip`, and `serializeCleanTripForFirestore`. Unentered values now persist strictly as empty strings `''`.
+    - **Pre-Dispatch Entry (`dispatch.component.ts`)**: Removed hardcoded `'Cargill Philippines, Inc.'` and `'Feeds / Raw Materials'` from submission payload.
+    - **Post-Dispatch Entry (`post-dispatch.component.ts`)**: Purged `'General Client'` fallback; unentered client persists cleanly as `''`.
+  - **Presentation Layer Clean Dash / Blank Representation**:
+    - **Trips Hub (`trips.component.ts`)**:
+      - Client column renders `{{ trip.client || '—' }}`.
+      - TLO column renders `{{ trip.tloNumber || '—' }}` instead of `0`.
+      - Route column displays an elegant muted italic `<span class="text-slate-400 font-normal italic">Unassigned</span>` when origin and destination are empty instead of a dangling arrow `➔`.
+    - **Trip Details Overview (`trip-details.component.ts`)**:
+      - Cargo Spec Details expanded to a responsive 4-column grid: `Booking #`, `Client`, `Commodity Cargo`, and `Number of Bags`.
+      - Added dynamic muted styling (`text-slate-400` with clean `---`) whenever these fields are blank or unassigned, maintaining complete visual hierarchy without confusing phantom defaults.
+  - **Verification**:
+    - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
+
 ---
 
 ## 🎯 Next Steps / Immediate Priorities
 
 1. **Pre-Dispatch & Post-Dispatch End-to-End Operational Review**:
-   - Verify newly saved trips in Cloud Firestore displaying `bookingNumber` across Trips Hub (`/trips`) and Trip Details (`/trips/:id`).
+   - Verify newly saved trips in Cloud Firestore displaying clean blank representation across Trips Hub (`/trips`) and Trip Details (`/trips/:id`).
 2. **Trips Hub & Table Views Update (if required)**:
    - Check if `Booking #` needs its own column or badge display in the Ongoing Trips table (`trips.component.ts`) or Completed Trips table (`completed-trips.component.ts`).
 3. **Billing & Reconciliation Verification**:
    - Verify Billing Queue (`/billing-queue`) and Statements of Account batches with new trips containing booking numbers.
+
 
 

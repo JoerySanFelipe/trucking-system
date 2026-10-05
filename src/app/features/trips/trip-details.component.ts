@@ -553,20 +553,25 @@ import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal
             </div>
 
             <!-- Cargo Spec Details -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+              <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+                <span class="text-[10px] font-bold text-slate-400 uppercase block">Booking #</span>
+                <span class="text-xs font-bold font-mono" [ngClass]="trip()?.bookingNumber ? 'text-slate-900' : 'text-slate-400'">{{ trip()?.bookingNumber || '---' }}</span>
+              </div>
+
               <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
                 <span class="text-[10px] font-bold text-slate-400 uppercase block">Client</span>
-                <span class="text-xs font-bold text-slate-800">{{ trip()?.client || '---' }}</span>
+                <span class="text-xs font-bold" [ngClass]="trip()?.client ? 'text-slate-800' : 'text-slate-400'">{{ trip()?.client || '---' }}</span>
               </div>
 
               <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
                 <span class="text-[10px] font-bold text-slate-400 uppercase block">Commodity Cargo</span>
-                <span class="text-xs font-bold text-slate-800">{{ (trip()?.commodity && trip()?.commodity !== 'General Cargo') ? trip()?.commodity : ((trip()?.cargo?.commodity && trip()?.cargo?.commodity !== 'General Cargo') ? trip()?.cargo?.commodity : '---') }}</span>
+                <span class="text-xs font-bold" [ngClass]="(trip()?.commodity || trip()?.cargo?.commodity) ? 'text-slate-800' : 'text-slate-400'">{{ trip()?.commodity || trip()?.cargo?.commodity || '---' }}</span>
               </div>
 
               <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
                 <span class="text-[10px] font-bold text-slate-400 uppercase block">Number of Bags</span>
-                <span class="text-xs font-bold text-slate-800">{{ (trip()?.bagCount || trip()?.cargo?.bagCount) ? ((trip()?.bagCount || trip()?.cargo?.bagCount) + ' Bags') : '---' }}</span>
+                <span class="text-xs font-bold" [ngClass]="(trip()?.bagCount || trip()?.cargo?.bagCount) ? 'text-slate-800' : 'text-slate-400'">{{ (trip()?.bagCount || trip()?.cargo?.bagCount) ? ((trip()?.bagCount || trip()?.cargo?.bagCount) + ' Bags') : '---' }}</span>
               </div>
             </div>
           </div>
