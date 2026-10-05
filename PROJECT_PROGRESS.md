@@ -5815,8 +5815,11 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
       - Row 1: `Booking #` (4 cols), `TLO #` (4 cols), `Trip Number` (4 cols – read-only).
       - Row 2: `Client` (6 cols), `Commodity` (4 cols), `Number of Bags` (2 cols).
     - State & Persistence: Added `bookingNumber` state property, connected to `resetForm()`, and persisted via `onSubmitPostDispatch` to `addTrip` and Cloud Firestore.
+  - **Transactions Table Column Header & Dispatch Allowance Description Polish**:
+    - **Description Standardization**: Pinalitan ang synthetic at persisted initial advance description mula `Driver Starting Cash on Hand` patungong **`Dispatch Allowance`** sa [`transactions-table.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/shared/ui-kit/transactions-table/transactions-table.component.ts), [`post-dispatch.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/post-dispatch.component.ts), at [`edit-trip.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/edit-trip.component.ts).
+    - **Image Header**: Pinalitan ang column header mula `Proof` patungong **`Image`** sa [`transactions-table.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/shared/ui-kit/transactions-table/transactions-table.component.ts).
   - **Verification**:
-    - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)** across all commits (`f0b4795`, `75608c3`, `ddbb17a`, `73f577a`, `624a598`).
+    - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)** across all commits (`f0b4795`, `75608c3`, `ddbb17a`, `73f577a`, `624a598`, `b5cc293`).
 
 ---
 
