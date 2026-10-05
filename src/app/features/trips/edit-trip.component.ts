@@ -764,7 +764,7 @@ export class EditTripComponent implements OnInit {
     const entries = t.cashLedger?.entries || t.cohEntries || [];
     this.cohEntries.set([...entries]);
 
-    const initialAdvance = entries.find(e => (e.category === 'DISPATCH_ADVANCE' || e.description === 'Driver Starting Cash on Hand') && e.type === 'CREDIT');
+    const initialAdvance = entries.find(e => (e.category === 'DISPATCH_ADVANCE' || e.description === 'Dispatch Allowance' || e.description === 'Driver Starting Cash on Hand') && e.type === 'CREDIT');
     if (initialAdvance) {
       this.startingCOH.set(Number(initialAdvance.amount) || null);
     } else if ((t as any).startingAdvance) {
@@ -876,7 +876,7 @@ export class EditTripComponent implements OnInit {
     const carryover = this.driverCarryover();
     const carryoverAmt = carryover ? (carryover.type === 'OVERAGE' ? carryover.amount : -carryover.amount) : 0;
     const additionalCredits = this.cohEntries()
-      .filter(e => e.type === 'CREDIT' && e.category !== 'DISPATCH_ADVANCE' && e.description !== 'Driver Starting Cash on Hand')
+      .filter(e => e.type === 'CREDIT' && e.category !== 'DISPATCH_ADVANCE' && e.description !== 'Dispatch Allowance' && e.description !== 'Driver Starting Cash on Hand')
       .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const initialAdvance = Number(this.startingCOH()) || 0;
     return FinanceCalculator.calculateCashAccountability(
@@ -963,7 +963,7 @@ export class EditTripComponent implements OnInit {
 
       // Ensure starting allowance entry exists in cohEntries if defined
       const finalCOHEntries: COHEntry[] = [...this.cohEntries()];
-      const existingAdvanceIdx = finalCOHEntries.findIndex(e => (e.category === 'DISPATCH_ADVANCE' || e.description === 'Driver Starting Cash on Hand') && e.type === 'CREDIT');
+      const existingAdvanceIdx = finalCOHEntries.findIndex(e => (e.category === 'DISPATCH_ADVANCE' || e.description === 'Dispatch Allowance' || e.description === 'Driver Starting Cash on Hand') && e.type === 'CREDIT');
       if (this.startingCOH() && this.startingCOH()! > 0) {
         if (existingAdvanceIdx >= 0) {
           finalCOHEntries[existingAdvanceIdx] = {
@@ -976,7 +976,8 @@ export class EditTripComponent implements OnInit {
             tripId: this.tripId(),
             amount: Number(this.startingCOH()),
             type: 'CREDIT',
-            description: 'Driver Starting Cash on Hand',
+            category: 'DISPATCH_ADVANCE',
+            description: 'Dispatch Allowance',
             timestamp: formattedDispatchDate
           });
         }
@@ -986,7 +987,7 @@ export class EditTripComponent implements OnInit {
       const carryoverAmt = carryover ? (carryover.type === 'OVERAGE' ? carryover.amount : -carryover.amount) : 0;
       const initialAdvance = Number(this.startingCOH()) || 0;
       const additionalCredits = finalCOHEntries
-        .filter(e => e.type === 'CREDIT' && e.category !== 'DISPATCH_ADVANCE' && e.description !== 'Driver Starting Cash on Hand')
+        .filter(e => e.type === 'CREDIT' && e.category !== 'DISPATCH_ADVANCE' && e.description !== 'Dispatch Allowance' && e.description !== 'Driver Starting Cash on Hand')
         .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
       const totalExpDebits = finalCOHEntries
         .filter(e => e.type === 'DEBIT')

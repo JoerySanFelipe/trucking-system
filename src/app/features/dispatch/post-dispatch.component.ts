@@ -849,7 +849,7 @@ export class PostDispatchComponent implements OnInit {
     const carryover = this.driverCarryover();
     const carryoverAmt = carryover ? (carryover.type === 'OVERAGE' ? carryover.amount : -carryover.amount) : 0;
     const additionalCredits = this.cohEntries()
-      .filter(e => e.type === 'CREDIT' && e.category !== 'DISPATCH_ADVANCE' && e.description !== 'Driver Starting Cash on Hand')
+      .filter(e => e.type === 'CREDIT' && e.category !== 'DISPATCH_ADVANCE' && e.description !== 'Dispatch Allowance' && e.description !== 'Driver Starting Cash on Hand')
       .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const initialAdvance = Number(this.startingCOH()) || 0;
     return FinanceCalculator.calculateCashAccountability(
@@ -929,13 +929,14 @@ export class PostDispatchComponent implements OnInit {
 
     // Persist cash ledger entries
     const finalCOHEntries: COHEntry[] = [...this.cohEntries()];
-    if (this.startingCOH() && this.startingCOH()! > 0 && !finalCOHEntries.some(e => (e.category === 'DISPATCH_ADVANCE' || e.description === 'Driver Starting Cash on Hand') && e.type === 'CREDIT')) {
+    if (this.startingCOH() && this.startingCOH()! > 0 && !finalCOHEntries.some(e => (e.category === 'DISPATCH_ADVANCE' || e.description === 'Dispatch Allowance' || e.description === 'Driver Starting Cash on Hand') && e.type === 'CREDIT')) {
       finalCOHEntries.unshift({
         id: `coh-init-${Date.now()}`,
         tripId: '',
         amount: Number(this.startingCOH()),
         type: 'CREDIT',
-        description: 'Driver Starting Cash on Hand',
+        category: 'DISPATCH_ADVANCE',
+        description: 'Dispatch Allowance',
         timestamp: formattedDispatchDate
       });
     }
@@ -945,7 +946,7 @@ export class PostDispatchComponent implements OnInit {
     const carryoverAmt = carryover ? (carryover.type === 'OVERAGE' ? carryover.amount : -carryover.amount) : 0;
     const initialAdvance = Number(this.startingCOH()) || 0;
     const additionalCredits = this.cohEntries()
-      .filter(e => e.type === 'CREDIT' && e.category !== 'DISPATCH_ADVANCE' && e.description !== 'Driver Starting Cash on Hand')
+      .filter(e => e.type === 'CREDIT' && e.category !== 'DISPATCH_ADVANCE' && e.description !== 'Dispatch Allowance' && e.description !== 'Driver Starting Cash on Hand')
       .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const totalExpDebits = this.cohEntries()
       .filter(e => e.type === 'DEBIT')

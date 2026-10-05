@@ -79,7 +79,7 @@ import { ModalTeleportDirective } from '../../directives/modal-teleport.directiv
               <th class="w-[130px] text-right">Credit</th>
               <th class="w-[130px] text-right">Debit</th>
               <th class="w-[130px] text-right">Balance</th>
-              <th class="w-[70px] text-center">Proof</th>
+              <th class="w-[70px] text-center">Image</th>
               <th *ngIf="!readOnly()" class="w-[50px] text-center">Action</th>
             </tr>
           </thead>
@@ -119,7 +119,7 @@ import { ModalTeleportDirective } from '../../directives/modal-teleport.directiv
                 --
               </td>
               <td class="text-xs text-left font-semibold text-slate-800 break-words whitespace-normal leading-relaxed">
-                Driver Starting Cash on Hand
+                Dispatch Allowance
               </td>
               <td class="text-right font-mono font-bold text-xs tabular-nums !text-emerald-600">
                 <span class="!text-emerald-600 font-bold">+₱{{ startingBalance() | number:'1.2-2' }}</span>
@@ -667,7 +667,7 @@ export class TransactionsTableComponent {
   shouldShowStartingBalance = computed<boolean>(() => {
     const q = this.searchQuery().trim().toLowerCase();
     if (!q) return true;
-    return 'driver starting cash on hand'.includes(q);
+    return 'dispatch allowance'.includes(q) || 'driver starting cash on hand'.includes(q);
   });
 
   totalCredit = computed<number>(() => {
