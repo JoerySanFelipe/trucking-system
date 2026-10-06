@@ -5866,14 +5866,28 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
   - **Verification**:
     - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
 
+- **October 6, 2026 (Fleet Save Animation & Confirmation Modal Replication in Pre-Dispatch & Post-Dispatch)**:
+  - **Pattern Alignment with Fleet Management**:
+    - Inspected the 3-step action animation workflow used in [`FleetComponent`](file:///c:/kudecode/porbido-trucking/src/app/features/fleet/fleet.component.ts) powered by [`ActionModalComponent`](file:///c:/kudecode/porbido-trucking/src/app/shared/ui-kit/action-modal/action-modal.component.ts).
+    - Replicated the exact same modal sequence: `CONFIRM` prompt modal -> `SAVING` animated spinner & status shimmer -> `SUCCESS` green checkmark confirmation with clean auto-close & redirection.
+  - **Pre-Dispatch Integration ([`dispatch.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/dispatch.component.ts))**:
+    - Integrated `<app-action-modal>` teleported to viewport with `actionType="save"`, `itemType="Trip"`, and reactive `confirmItemLabel` (displaying TLO# or Plate number).
+    - Added `showSaveConfirmModal` and `saveStep` signals (`CONFIRM`, `SAVING`, `SUCCESS`).
+    - Added `requestSubmitPreDispatch()` with form validation guards before opening the confirmation dialog.
+    - Added `executeSavePreDispatch()` executing async Firestore persistence alongside 1.1s saving animation delay, 1.0s success confirmation delay, and smooth navigation to `/trip-overview/:id`.
+  - **Post-Dispatch Integration ([`post-dispatch.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/post-dispatch.component.ts))**:
+    - Integrated `<app-action-modal>` with `actionType="save"`, `itemType="Trip"`, and `selectedPlate()` label.
+    - Added `showSaveConfirmModal` and `saveStep` signals.
+    - Converted `onSubmitPostDispatch()` into validation check and modal trigger.
+    - Added `executeSavePostDispatch()` performing complete financial calculations, ending COH adjustments, truck counter increments, 1.1s saving animation delay, 1.0s success checkmark delay, and navigation to `/ongoing-trips`.
+  - **Verification**:
+    - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
+
 ---
 
 ## 🎯 Next Steps / Immediate Priorities
 
 1. **User Verification**:
-   - Confirm in browser that navigating to `http://localhost:4200/pre-dispatch`, `http://localhost:4200/ongoing-trips`, and `http://localhost:4200/trip-overview/:id` operates cleanly.
+   - Verify save animations and modal interactions in Pre-Dispatch (`/pre-dispatch`) and Post-Dispatch (`/pre-dispatch/post-dispatch`).
 2. **Review Further Features**:
    - Await user instructions for next feature or UI enhancement.
-
-
-

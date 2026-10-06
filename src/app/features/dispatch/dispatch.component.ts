@@ -9,6 +9,7 @@ import { TmsService } from '../../core/services/tms.service';
 import { ModalComponent } from '../../shared/ui-kit/modal/modal.component';
 import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/currency-field.component';
 import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transactions-table.component';
+import { ActionModalComponent, ActionModalStep } from '../../shared/ui-kit/action-modal/action-modal.component';
 
 @Component({
   selector: 'app-dispatch',
@@ -18,7 +19,8 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
     FormsModule, 
     RouterLink,
     ModalComponent,
-    CurrencyFieldComponent
+    CurrencyFieldComponent,
+    ActionModalComponent
   ],
   template: `
     <div class="w-full space-y-6 animate-fade-in-up max-w-5xl mx-auto pb-12">
@@ -313,7 +315,7 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
         <!-- Dispatch Button -->
         <button
           type="button"
-          (click)="onSubmitPreDispatch()"
+          (click)="requestSubmitPreDispatch()"
           [disabled]="!selectedPlate() || !dispatchDate || computedAssignedDriver() === 'Unassigned' || !!tloError()"
           class="btn-primary btn-sm gap-2 cursor-pointer inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
           <span class="material-symbols-outlined text-[18px]">local_shipping</span>
@@ -322,6 +324,17 @@ import { CarryoverBalance } from '../../shared/ui-kit/transactions-table/transac
       </div>
 
     </app-modal>
+
+    <!-- ── SAVE CONFIRMATION & ANIMATION MODAL ────────────────────────── -->
+    <app-action-modal
+      [isOpen]="showSaveConfirmModal()"
+      [step]="saveStep()"
+      actionType="save"
+      itemType="Trip"
+      [itemLabel]="confirmItemLabel()"
+      (confirmed)="executeSavePreDispatch()"
+      (cancelled)="cancelSaveConfirm()">
+    </app-action-modal>
   `
 })
 export class DispatchComponent implements OnInit {
@@ -331,6 +344,8 @@ export class DispatchComponent implements OnInit {
   router = inject(Router);
 
   showPreDispatchModal = signal<boolean>(false);
+  showSaveConfirmModal = signal<boolean>(false);
+  saveStep = signal<ActionModalStep>('CONFIRM');
 
   // Fleet Assets derived from FleetStore
   fleetAssets = this.fleetStore.trucks;
@@ -347,6 +362,14 @@ export class DispatchComponent implements OnInit {
   applyCarryover = signal<boolean>(true);
 
   tloError = signal<string>('');
+
+  confirmItemLabel = computed(() => {
+    const tlo = this.tloNumber.trim();
+    if (tlo) return `TLO #${tlo}`;
+    const plate = this.selectedPlate();
+    if (plate) return `Truck ${plate}`;
+    return '';
+  });
 
   // Dynamic Read-Only Trip Number Computed from Selected Truck Asset
   computedNextTripNumber = computed<string>(() => {
@@ -443,104 +466,135 @@ export class DispatchComponent implements OnInit {
     this.tloError.set('');
   }
 
-  async onSubmitPreDispatch() {
+  onSubmitPreDispatch(): void {
+    this.requestSubmitPreDispatch();
+  }
+
+  requestSubmitPreDispatch(): void {
     this.validateTLO();
     const driverName = this.computedAssignedDriver();
-    if (!this.dispatchDate || !this.selectedPlate() || driverName === 'Unassigned' || !!this.tloError()) {
+    if (!this.selectedPlate() || !this.dispatchDate || driverName === 'Unassigned' || !!this.tloError()) {
       return;
     }
+    this.saveStep.set('CONFIRM');
+    this.showSaveConfirmModal.set(true);
+  }
 
-    const helperName = this.computedAssignedHelper();
-    const driverMember = this.fleetStore.getCrewByName(driverName);
-    const helperMember = helperName !== 'Unassigned' ? this.fleetStore.getCrewByName(helperName) : null;
-    const initialAdvance = Number(this.startingAdvance()) || 0;
-    const carryover = this.driverCarryover();
+  cancelSaveConfirm(): void {
+    if (this.saveStep() !== 'CONFIRM') return;
+    this.showSaveConfirmModal.set(false);
+  }
 
-    // If starting allowance is issued, create initial CREDIT cohEntry
-    const cohEntries: COHEntry[] = [];
-    if (initialAdvance > 0) {
-      cohEntries.push({
-        id: `coh-${Date.now()}-1`,
-        tripId: '',
-        category: 'DISPATCH_ADVANCE',
-        amount: initialAdvance,
-        type: 'CREDIT',
-        description: 'Driver Starting Dispatch Allowance',
-        timestamp: new Date(this.dispatchDate).toISOString(),
-        proofStatus: 'APPROVED'
-      });
-    }
+  async executeSavePreDispatch(): Promise<void> {
+    this.saveStep.set('SAVING');
 
-    const rawTripNum = this.computedNextTripNumber();
-    const cleanTripNum = rawTripNum !== '—' 
-      ? (Number(rawTripNum.replace(/\D/g, '')) || (this.dispatchStore.dispatches().length + 1)) 
-      : (this.dispatchStore.dispatches().length + 1);
-    const cleanTlo = this.tloNumber.trim() ? (Number(this.tloNumber.trim().replace(/\D/g, '')) || this.tloNumber.trim()) : '';
-
-    const newTrip = await this.dispatchStore.addTrip({
-      client: '',
-      bookingNumber: this.bookingNumber.trim(),
-      tloNumber: cleanTlo,
-      tripNumber: cleanTripNum,
-      dispatchedDate: this.dispatchDate,
-      originFrom: '',
-      destinationTo: '',
-      routeTag: 'FRONTLOAD',
-      truck: {
-        plateNumber: this.selectedPlate(),
-        driver: {
-          id: driverMember?.id || 'crew-d-1',
-          name: driverName
-        },
-        helper: helperMember ? {
-          id: helperMember.id,
-          name: helperMember.name
-        } : (helperName !== 'Unassigned' ? { id: 'crew-h-1', name: helperName } : null)
-      },
-      truckRate: 0,
-      weightTons: 0,
-      cost: initialAdvance,
-      costItems: [],
-      cohEntries: cohEntries,
-      previousCarryover: carryover ? {
-        amount: carryover.amount,
-        type: carryover.type,
-        fromTripId: carryover.lastTripId,
-        fromTloNumber: carryover.lastTripTloNumber
-      } : undefined,
-      freightRevenue: 0,
-      plateNumber: this.selectedPlate(),
-      driverName: driverName,
-      helperName: helperName !== 'Unassigned' ? helperName : '',
-      origin: '',
-      destination: '',
-      commodity: '',
-      rateType: 'PER_TON',
-      baseRate: 0,
-      tonnage: 0,
-      rerouteFeeApplied: false,
-      extraFees: 0,
-      totalFreightCharge: 0,
-      driverSalary: 0,
-      helperSalary: 0,
-      dispatchedAt: new Date(this.dispatchDate).toISOString(),
-      status: 'DISPATCHED',
-      billingStatus: 'READY_TO_BILL',
-      podStatus: 'PENDING'
-    });
-
-    // Update Truck and Driver live status in FleetStore
-    await this.fleetStore.updateTruckStatus(this.selectedPlate(), 'In Transit');
-    if (driverMember) {
-      await this.fleetStore.updateCrewMember(driverMember.id, { status: 'In Transit' });
-    }
-
-    // Sync to legacy TmsService signal if active
     try {
-      this.tmsService.dispatches.update(list => [newTrip, ...list]);
-    } catch {}
+      const driverName = this.computedAssignedDriver();
+      const helperName = this.computedAssignedHelper();
+      const driverMember = this.fleetStore.getCrewByName(driverName);
+      const helperMember = helperName !== 'Unassigned' ? this.fleetStore.getCrewByName(helperName) : null;
+      const carryover = this.applyCarryover() ? this.driverCarryover() : null;
 
-    this.closePreDispatchModal();
-    this.router.navigate(['/trip-overview', newTrip.id]);
+      const initialAdvance = Number(this.startingAdvance()) || 0;
+      const cohEntries: COHEntry[] = [];
+      if (initialAdvance > 0) {
+        cohEntries.push({
+          id: `coh-${Date.now()}-1`,
+          tripId: '',
+          category: 'DISPATCH_ADVANCE',
+          amount: initialAdvance,
+          type: 'CREDIT',
+          description: 'Dispatch Allowance',
+          timestamp: new Date(this.dispatchDate).toISOString(),
+          proofStatus: 'APPROVED'
+        });
+      }
+
+      const rawTripNum = this.computedNextTripNumber();
+      const cleanTripNum = rawTripNum !== '—' 
+        ? (Number(rawTripNum.replace(/\D/g, '')) || (this.dispatchStore.dispatches().length + 1)) 
+        : (this.dispatchStore.dispatches().length + 1);
+      const cleanTlo = this.tloNumber.trim() ? (Number(this.tloNumber.trim().replace(/\D/g, '')) || this.tloNumber.trim()) : '';
+
+      const newTrip = await this.dispatchStore.addTrip({
+        client: '',
+        bookingNumber: this.bookingNumber.trim(),
+        tloNumber: cleanTlo,
+        tripNumber: cleanTripNum,
+        dispatchedDate: this.dispatchDate,
+        originFrom: '',
+        destinationTo: '',
+        routeTag: 'FRONTLOAD',
+        truck: {
+          plateNumber: this.selectedPlate(),
+          driver: {
+            id: driverMember?.id || 'crew-d-1',
+            name: driverName
+          },
+          helper: helperMember ? {
+            id: helperMember.id,
+            name: helperMember.name
+          } : (helperName !== 'Unassigned' ? { id: 'crew-h-1', name: helperName } : null)
+        },
+        truckRate: 0,
+        weightTons: 0,
+        cost: initialAdvance,
+        costItems: [],
+        cohEntries: cohEntries,
+        previousCarryover: carryover ? {
+          amount: carryover.amount,
+          type: carryover.type,
+          fromTripId: carryover.lastTripId,
+          fromTloNumber: carryover.lastTripTloNumber
+        } : undefined,
+        freightRevenue: 0,
+        plateNumber: this.selectedPlate(),
+        driverName: driverName,
+        helperName: helperName !== 'Unassigned' ? helperName : '',
+        origin: '',
+        destination: '',
+        commodity: '',
+        rateType: 'PER_TON',
+        baseRate: 0,
+        tonnage: 0,
+        rerouteFeeApplied: false,
+        extraFees: 0,
+        totalFreightCharge: 0,
+        driverSalary: 0,
+        helperSalary: 0,
+        dispatchedAt: new Date(this.dispatchDate).toISOString(),
+        status: 'DISPATCHED',
+        billingStatus: 'READY_TO_BILL',
+        podStatus: 'PENDING'
+      });
+
+      // Update Truck and Driver live status in FleetStore
+      await this.fleetStore.updateTruckStatus(this.selectedPlate(), 'In Transit');
+      if (driverMember) {
+        await this.fleetStore.updateCrewMember(driverMember.id, { status: 'In Transit' });
+      }
+
+      // Sync to legacy TmsService signal if active
+      try {
+        this.tmsService.dispatches.update(list => [newTrip, ...list]);
+      } catch {}
+
+      // Step 1: Let the user clearly see the Saving animation (1.1 seconds)
+      await new Promise(r => setTimeout(r, 1100));
+
+      // Step 2: Show the green checkmark Success confirmation (1.0 seconds)
+      this.saveStep.set('SUCCESS');
+      await new Promise(r => setTimeout(r, 1000));
+
+      // Step 3: Cleanly close modals and navigate to /trip-overview/:id
+      this.showSaveConfirmModal.set(false);
+      this.saveStep.set('CONFIRM');
+      this.closePreDispatchModal();
+      this.router.navigate(['/trip-overview', newTrip.id]);
+    } catch (err) {
+      console.error('Error saving pre-dispatch trip:', err);
+      this.saveStep.set('CONFIRM');
+      this.showSaveConfirmModal.set(false);
+    }
   }
 }

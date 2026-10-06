@@ -9,6 +9,7 @@ import { FinanceCalculator } from '../../core/domain/rules/finance-calculator';
 import { ComboboxComponent } from '../../shared/ui-kit/combobox/combobox.component';
 import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/currency-field.component';
 import { TransactionsTableComponent, CarryoverBalance } from '../../shared/ui-kit/transactions-table/transactions-table.component';
+import { ActionModalComponent, ActionModalStep } from '../../shared/ui-kit/action-modal/action-modal.component';
 import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
 
 @Component({
@@ -20,7 +21,8 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
     RouterModule, 
     ComboboxComponent, 
     CurrencyFieldComponent,
-    TransactionsTableComponent
+    TransactionsTableComponent,
+    ActionModalComponent
   ],
   template: `
     <div class="w-full space-y-6 animate-fade-in max-w-6xl mx-auto pb-16">
@@ -613,6 +615,17 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
           </button>
         </div>
       </form>
+
+      <!-- ── SAVE CONFIRMATION & ANIMATION MODAL ────────────────────────── -->
+      <app-action-modal
+        [isOpen]="showSaveConfirmModal()"
+        [step]="saveStep()"
+        actionType="save"
+        itemType="Trip"
+        [itemLabel]="confirmItemLabel()"
+        (confirmed)="executeSavePostDispatch()"
+        (cancelled)="cancelSaveConfirm()">
+      </app-action-modal>
     </div>
   `
 })
@@ -620,6 +633,17 @@ export class PostDispatchComponent implements OnInit {
   dispatchStore = inject(DispatchStore);
   fleetStore = inject(FleetStore);
   router = inject(Router);
+
+  showSaveConfirmModal = signal<boolean>(false);
+  saveStep = signal<ActionModalStep>('CONFIRM');
+
+  confirmItemLabel = computed(() => {
+    const tlo = this.tloNumber.trim();
+    if (tlo) return `TLO #${tlo}`;
+    const plate = this.selectedPlate();
+    if (plate) return `Truck ${plate}`;
+    return '';
+  });
 
   // Reactive Stores
   fleetAssets = this.fleetStore.trucks;
@@ -902,145 +926,173 @@ export class PostDispatchComponent implements OnInit {
     this.tonnageError.set('');
   }
 
-  async onSubmitPostDispatch() {
+  onSubmitPostDispatch(): void {
     this.validateTLO();
     this.validateTonnage();
     this.validateDates();
     if (this.tloError() || this.tonnageError() || this.dateError() || !this.tloNumber.trim()) return;
 
-    const freight = this.calculatedFreightCharge();
-    const totalExp = this.totalExpenses();
-    const netIncome = this.tripPnl().netCompanyIncome;
-    const driverName = this.computedAssignedDriver();
-    const hasValidDriver = driverName && driverName !== 'Unassigned' && driverName !== 'None';
-    const driverMember = hasValidDriver ? this.fleetStore.getCrewByName(driverName) : null;
-    const helperName = this.computedAssignedHelper();
-    const hasValidHelper = helperName && helperName !== 'Unassigned' && helperName !== 'None';
-    const helperMember = hasValidHelper ? this.fleetStore.getCrewByName(helperName) : null;
-    const plate = this.selectedPlate();
-    const selectedAsset = this.fleetAssets().find(a => a.plateNumber === plate);
+    this.saveStep.set('CONFIRM');
+    this.showSaveConfirmModal.set(true);
+  }
 
-    // Standardized Global Dates (DD-MMM-YY e.g. 30-Aug-26, 15-June-26, 04-July-26)
-    const formattedDispatchDate = formatAppDate(this.dispatchDate);
-    const formattedDeliveredDate = formatAppDate(this.deliveredDate);
+  cancelSaveConfirm(): void {
+    if (this.saveStep() !== 'CONFIRM') return;
+    this.showSaveConfirmModal.set(false);
+  }
 
-    // Persist standard expense collection
-    const standardizedCostItems: TripCostItem[] = this.costItems();
+  async executeSavePostDispatch(): Promise<void> {
+    this.saveStep.set('SAVING');
 
-    // Persist cash ledger entries
-    const finalCOHEntries: COHEntry[] = [...this.cohEntries()];
-    if (this.startingCOH() && this.startingCOH()! > 0 && !finalCOHEntries.some(e => (e.category === 'DISPATCH_ADVANCE' || e.description === 'Dispatch Allowance' || e.description === 'Driver Starting Cash on Hand') && e.type === 'CREDIT')) {
-      finalCOHEntries.unshift({
-        id: `coh-init-${Date.now()}`,
-        tripId: '',
-        amount: Number(this.startingCOH()),
-        type: 'CREDIT',
-        category: 'DISPATCH_ADVANCE',
-        description: 'Dispatch Allowance',
-        timestamp: formattedDispatchDate
-      });
-    }
+    try {
+      const freight = this.calculatedFreightCharge();
+      const totalExp = this.totalExpenses();
+      const netIncome = this.tripPnl().netCompanyIncome;
+      const driverName = this.computedAssignedDriver();
+      const hasValidDriver = driverName && driverName !== 'Unassigned' && driverName !== 'None';
+      const driverMember = hasValidDriver ? this.fleetStore.getCrewByName(driverName) : null;
+      const helperName = this.computedAssignedHelper();
+      const hasValidHelper = helperName && helperName !== 'Unassigned' && helperName !== 'None';
+      const helperMember = hasValidHelper ? this.fleetStore.getCrewByName(helperName) : null;
+      const plate = this.selectedPlate();
+      const selectedAsset = this.fleetAssets().find(a => a.plateNumber === plate);
 
-    // 1. Calculate Carryover Snapshot and Ending Cash-on-Hand Balance
-    const carryover = this.driverCarryover();
-    const carryoverAmt = carryover ? (carryover.type === 'OVERAGE' ? carryover.amount : -carryover.amount) : 0;
-    const initialAdvance = Number(this.startingCOH()) || 0;
-    const additionalCredits = this.cohEntries()
-      .filter(e => e.type === 'CREDIT' && e.category !== 'DISPATCH_ADVANCE' && e.description !== 'Dispatch Allowance' && e.description !== 'Driver Starting Cash on Hand')
-      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-    const totalExpDebits = this.cohEntries()
-      .filter(e => e.type === 'DEBIT')
-      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+      // Standardized Global Dates (DD-MMM-YY e.g. 30-Aug-26, 15-June-26, 04-July-26)
+      const formattedDispatchDate = formatAppDate(this.dispatchDate);
+      const formattedDeliveredDate = formatAppDate(this.deliveredDate);
 
-    const endingCOH = carryoverAmt + initialAdvance + additionalCredits - totalExpDebits;
-    const endingCOHType: 'OVERAGE' | 'SHORTAGE' | 'BALANCED' = endingCOH > 0 ? 'OVERAGE' : (endingCOH < 0 ? 'SHORTAGE' : 'BALANCED');
+      // Persist standard expense collection
+      const standardizedCostItems: TripCostItem[] = this.costItems();
 
-    const rawTripNum = this.computedNextTripNumber();
-    const cleanTripNum = rawTripNum !== '—' 
-      ? (Number(rawTripNum.replace(/\D/g, '')) || (this.dispatchStore.dispatches().length + 1)) 
-      : (this.dispatchStore.dispatches().length + 1);
-    const cleanTlo = Number(this.tloNumber.trim().replace(/\D/g, '')) || 0;
+      // Persist cash ledger entries
+      const finalCOHEntries: COHEntry[] = [...this.cohEntries()];
+      if (this.startingCOH() && this.startingCOH()! > 0 && !finalCOHEntries.some(e => (e.category === 'DISPATCH_ADVANCE' || e.description === 'Dispatch Allowance' || e.description === 'Driver Starting Cash on Hand') && e.type === 'CREDIT')) {
+        finalCOHEntries.unshift({
+          id: `coh-init-${Date.now()}`,
+          tripId: '',
+          amount: Number(this.startingCOH()),
+          type: 'CREDIT',
+          category: 'DISPATCH_ADVANCE',
+          description: 'Dispatch Allowance',
+          timestamp: formattedDispatchDate
+        });
+      }
 
-    const newTrip = await this.dispatchStore.addTrip({
-      bookingNumber: this.bookingNumber.trim(),
-      tloNumber: cleanTlo,
-      tripNumber: cleanTripNum,
-      client: this.clientName.trim() || '',
-      dispatchedDate: formattedDispatchDate,
-      deliveredDate: formattedDeliveredDate,
-      origin: this.origin().trim(),
-      destination: this.destination().trim(),
-      originFrom: this.origin().trim(),
-      destinationTo: this.destination().trim(),
-      routeTag: this.routeTag,
-      commodity: this.commodity?.trim() || '',
-      bagCount: this.bagCount || 0,
-      truck: {
-        plateNumber: plate,
-        driver: {
-          id: driverMember?.id || 'crew-d-1',
-          name: hasValidDriver ? driverName : 'None'
+      // 1. Calculate Carryover Snapshot and Ending Cash-on-Hand Balance
+      const carryover = this.driverCarryover();
+      const carryoverAmt = carryover ? (carryover.type === 'OVERAGE' ? carryover.amount : -carryover.amount) : 0;
+      const initialAdvance = Number(this.startingCOH()) || 0;
+      const additionalCredits = this.cohEntries()
+        .filter(e => e.type === 'CREDIT' && e.category !== 'DISPATCH_ADVANCE' && e.description !== 'Dispatch Allowance' && e.description !== 'Driver Starting Cash on Hand')
+        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+      const totalExpDebits = this.cohEntries()
+        .filter(e => e.type === 'DEBIT')
+        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+      const endingCOH = carryoverAmt + initialAdvance + additionalCredits - totalExpDebits;
+      const endingCOHType: 'OVERAGE' | 'SHORTAGE' | 'BALANCED' = endingCOH > 0 ? 'OVERAGE' : (endingCOH < 0 ? 'SHORTAGE' : 'BALANCED');
+
+      const rawTripNum = this.computedNextTripNumber();
+      const cleanTripNum = rawTripNum !== '—' 
+        ? (Number(rawTripNum.replace(/\D/g, '')) || (this.dispatchStore.dispatches().length + 1)) 
+        : (this.dispatchStore.dispatches().length + 1);
+      const cleanTlo = Number(this.tloNumber.trim().replace(/\D/g, '')) || 0;
+
+      const newTrip = await this.dispatchStore.addTrip({
+        bookingNumber: this.bookingNumber.trim(),
+        tloNumber: cleanTlo,
+        tripNumber: cleanTripNum,
+        client: this.clientName.trim() || '',
+        dispatchedDate: formattedDispatchDate,
+        deliveredDate: formattedDeliveredDate,
+        origin: this.origin().trim(),
+        destination: this.destination().trim(),
+        originFrom: this.origin().trim(),
+        destinationTo: this.destination().trim(),
+        routeTag: this.routeTag,
+        commodity: this.commodity?.trim() || '',
+        bagCount: this.bagCount || 0,
+        truck: {
+          plateNumber: plate,
+          driver: {
+            id: driverMember?.id || 'crew-d-1',
+            name: hasValidDriver ? driverName : 'None'
+          },
+          helper: helperMember ? {
+            id: helperMember.id,
+            name: helperMember.name
+          } : (hasValidHelper ? { id: 'crew-h-1', name: helperName } : null)
         },
-        helper: helperMember ? {
-          id: helperMember.id,
-          name: helperMember.name
-        } : (hasValidHelper ? { id: 'crew-h-1', name: helperName } : null)
-      },
-      plateNumber: plate,
-      truckType: selectedAsset?.truckType || '',
-      driverName: hasValidDriver ? driverName : '',
-      helperName: hasValidHelper ? helperName : '',
-      rateType: this.rateType(),
-      baseRate: this.truckRate() || 0,
-      truckRate: this.truckRate() || 0,
-      tonnage: this.weight() || 0,
-      weightTons: this.weight() || 0,
-      rerouteFeeApplied: (Number(this.rerouteFee()) || 0) > 0,
-      rerouteFee: Number(this.rerouteFee()) || 0,
-      extraFees: Number(this.extraFees()) || 0,
-      totalFreightCharge: freight,
-      freightRevenue: freight,
-      cost: totalExp,
-      costItems: standardizedCostItems,
-      cohEntries: finalCOHEntries,
-      previousCarryover: carryover ? {
-        amount: carryover.amount,
-        type: carryover.type,
-        fromTripId: carryover.lastTripId,
-        fromTloNumber: carryover.lastTripTloNumber
-      } : undefined,
-      endingCOHBalance: endingCOH,
-      endingCOHType: endingCOHType,
-      driverSalary: this.driverSalary() || 0,
-      helperSalary: this.helperSalary() || 0,
-      netIncome: netIncome,
-      dispatchedAt: new Date(this.dispatchDate).toISOString(),
-      deliveredAt: new Date(this.deliveredDate).toISOString(),
-      status: 'COMPLETED',
-      billingStatus: 'READY_TO_BILL',
-      podStatus: 'APPROVED'
-    });
-
-    // 2. Update the assigned driver's running Cash-on-Hand balance in FleetStore & Firestore
-    if (hasValidDriver) {
-      await this.fleetStore.updateDriverCOHBalance(
-        driverName,
-        endingCOH,
-        endingCOHType,
-        newTrip.id,
-        this.tloNumber.trim()
-      );
-    }
-
-    // 3. Increment the assigned truck's currentTripNumber sequence in FleetStore
-    if (selectedAsset) {
-      const nextCount = Number(selectedAsset.currentTripNumber ?? selectedAsset.tripNumber ?? 0) + 1;
-      await this.fleetStore.updateTruck(selectedAsset.id, {
-        currentTripNumber: nextCount,
-        tripNumber: nextCount
+        plateNumber: plate,
+        truckType: selectedAsset?.truckType || '',
+        driverName: hasValidDriver ? driverName : '',
+        helperName: hasValidHelper ? helperName : '',
+        rateType: this.rateType(),
+        baseRate: this.truckRate() || 0,
+        truckRate: this.truckRate() || 0,
+        tonnage: this.weight() || 0,
+        weightTons: this.weight() || 0,
+        rerouteFeeApplied: (Number(this.rerouteFee()) || 0) > 0,
+        rerouteFee: Number(this.rerouteFee()) || 0,
+        extraFees: Number(this.extraFees()) || 0,
+        totalFreightCharge: freight,
+        freightRevenue: freight,
+        cost: totalExp,
+        costItems: standardizedCostItems,
+        cohEntries: finalCOHEntries,
+        previousCarryover: carryover ? {
+          amount: carryover.amount,
+          type: carryover.type,
+          fromTripId: carryover.lastTripId,
+          fromTloNumber: carryover.lastTripTloNumber
+        } : undefined,
+        endingCOHBalance: endingCOH,
+        endingCOHType: endingCOHType,
+        driverSalary: this.driverSalary() || 0,
+        helperSalary: this.helperSalary() || 0,
+        netIncome: netIncome,
+        dispatchedAt: new Date(this.dispatchDate).toISOString(),
+        deliveredAt: new Date(this.deliveredDate).toISOString(),
+        status: 'COMPLETED',
+        billingStatus: 'READY_TO_BILL',
+        podStatus: 'APPROVED'
       });
-    }
 
-    this.router.navigate(['/ongoing-trips']);
+      // 2. Update the assigned driver's running Cash-on-Hand balance in FleetStore & Firestore
+      if (hasValidDriver) {
+        await this.fleetStore.updateDriverCOHBalance(
+          driverName,
+          endingCOH,
+          endingCOHType,
+          newTrip.id,
+          this.tloNumber.trim()
+        );
+      }
+
+      // 3. Increment the assigned truck's currentTripNumber sequence in FleetStore
+      if (selectedAsset) {
+        const nextCount = Number(selectedAsset.currentTripNumber ?? selectedAsset.tripNumber ?? 0) + 1;
+        await this.fleetStore.updateTruck(selectedAsset.id, {
+          currentTripNumber: nextCount,
+          tripNumber: nextCount
+        });
+      }
+
+      // Step 1: Let the user clearly see the Saving animation (1.1 seconds)
+      await new Promise(r => setTimeout(r, 1100));
+
+      // Step 2: Show the green checkmark Success confirmation (1.0 seconds)
+      this.saveStep.set('SUCCESS');
+      await new Promise(r => setTimeout(r, 1000));
+
+      // Step 3: Cleanly close modals and navigate to /ongoing-trips
+      this.showSaveConfirmModal.set(false);
+      this.saveStep.set('CONFIRM');
+      this.router.navigate(['/ongoing-trips']);
+    } catch (err) {
+      console.error('Error saving post-dispatch trip:', err);
+      this.saveStep.set('CONFIRM');
+      this.showSaveConfirmModal.set(false);
+    }
   }
 }
