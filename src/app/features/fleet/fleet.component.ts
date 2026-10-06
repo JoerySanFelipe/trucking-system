@@ -579,15 +579,15 @@ import {
           </div>
         </div>
 
-        <!-- 2nd Row: Capacity (Tons), Truck Type (Optional) -->
+        <!-- 2nd Row: Capacity (Tons), Truck Type -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="form-label">Capacity (Tons) <span class="text-rose-500 font-semibold">*</span></label>
-            <input type="number" step="0.5" min="0" [(ngModel)]="truckForm.capacityTons" name="capacityTons" required placeholder="0" class="form-input font-mono font-medium">
+            <label class="form-label">Capacity (Tons)</label>
+            <input type="number" step="0.5" min="0" [(ngModel)]="truckForm.capacityTons" name="capacityTons" placeholder="0" class="form-input font-mono font-medium">
           </div>
 
           <div>
-            <label class="form-label">Truck Type <span class="text-slate-400 font-normal">(Optional)</span></label>
+            <label class="form-label">Truck Type</label>
             <input type="text" [(ngModel)]="truckForm.truckType" name="truckType" placeholder="e.g. 10-Wheeler Heavy Truck" class="form-input">
           </div>
         </div>
@@ -1051,7 +1051,7 @@ export class FleetComponent {
     plateNumber: string;
     truckType: string;
     currentTripNumber: number;
-    capacityTons: number;
+    capacityTons: number | null;
     status: FleetTruckStatus;
     assignedDriver: string;
     assignedHelper: string;
@@ -1059,7 +1059,7 @@ export class FleetComponent {
     plateNumber: '',
     truckType: '',
     currentTripNumber: 0,
-    capacityTons: 0,
+    capacityTons: null,
     status: 'Available',
     assignedDriver: '',
     assignedHelper: ''
@@ -1113,7 +1113,7 @@ export class FleetComponent {
       plateNumber: '',
       truckType: '',
       currentTripNumber: 0,
-      capacityTons: 0,
+      capacityTons: null,
       status: 'Available',
       assignedDriver: '',
       assignedHelper: ''
@@ -1136,7 +1136,7 @@ export class FleetComponent {
       plateNumber: truck.plateNumber,
       truckType: truck.truckType || '',
       currentTripNumber: Number(truck.currentTripNumber ?? truck.tripNumber ?? 0),
-      capacityTons: truck.tonsCapacity ?? 0,
+      capacityTons: (truck.tonsCapacity !== undefined && truck.tonsCapacity !== null) ? truck.tonsCapacity : null,
       status: truck.status,
       assignedDriver: (dName && dName !== 'Unassigned' && dName !== 'None') ? dName : '',
       assignedHelper: (hName && hName !== 'None') ? hName : ''
@@ -1175,10 +1175,12 @@ export class FleetComponent {
       return;
     }
 
-    const tons = Number(this.truckForm.capacityTons);
-    if (isNaN(tons) || tons <= 0) {
-      this.truckFormError.set('Capacity must be a valid positive number in Tons (e.g. 32.5).');
-      return;
+    if (this.truckForm.capacityTons !== null && this.truckForm.capacityTons !== undefined && (this.truckForm.capacityTons as any) !== '') {
+      const tons = Number(this.truckForm.capacityTons);
+      if (isNaN(tons) || tons < 0) {
+        this.truckFormError.set('Capacity must be a valid positive number in Tons (e.g. 32.5).');
+        return;
+      }
     }
 
     // 3. Driver Requirement for Available and In Transit Statuses
@@ -1392,7 +1394,9 @@ export class FleetComponent {
     try {
       if (this.pendingSaveType() === 'Truck') {
         const editingId = this.editingTruckId();
-        const tons = Number(this.truckForm.capacityTons) || 30;
+        const tons = (this.truckForm.capacityTons !== null && this.truckForm.capacityTons !== undefined && (this.truckForm.capacityTons as any) !== '')
+          ? (Number(this.truckForm.capacityTons) || 0)
+          : 0;
 
         const driverMember = this.fleetStore.crew().find(c => c.name === this.truckForm.assignedDriver);
         const helperMember = this.fleetStore.crew().find(c => c.name === this.truckForm.assignedHelper);

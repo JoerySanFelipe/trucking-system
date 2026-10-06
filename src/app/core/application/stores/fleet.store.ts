@@ -90,7 +90,7 @@ export class FleetStore {
           currentTripNumber: Number(t.currentTripNumber ?? raw.currentTripNumber ?? raw.tripNumber ?? 0),
           tripNumber: Number(t.currentTripNumber ?? raw.currentTripNumber ?? raw.tripNumber ?? 0),
           status: t.status || 'Available',
-          tonsCapacity: t.tonsCapacity ?? raw.capacityTons ?? 30,
+          tonsCapacity: t.tonsCapacity !== undefined ? t.tonsCapacity : (raw.capacityTons !== undefined ? raw.capacityTons : 0),
           assignedCrew,
           maintenanceLogs: t.maintenanceLogs || [],
           createdAt: t.createdAt || new Date().toISOString(),
@@ -125,7 +125,7 @@ export class FleetStore {
 
   async addTruck(truckData: Partial<Truck>): Promise<Truck> {
     const newId = `trk-${Date.now()}`;
-    const tons = Number(truckData.tonsCapacity) || 30;
+    const tons = Number(truckData.tonsCapacity) || 0;
     const tripNum = Number(truckData.currentTripNumber ?? truckData.tripNumber ?? 0);
     const now = new Date().toISOString();
 
