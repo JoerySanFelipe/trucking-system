@@ -5880,14 +5880,20 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
     - Added `showSaveConfirmModal` and `saveStep` signals.
     - Converted `onSubmitPostDispatch()` into validation check and modal trigger.
     - Added `executeSavePostDispatch()` performing complete financial calculations, ending COH adjustments, truck counter increments, 1.1s saving animation delay, 1.0s success checkmark delay, and direct automatic navigation to `/trip-overview/:id`.
+  - **Firestore Database Hard Wipe & Fresh Baseline Reset**:
+    - Executed clean hard wipe across all Cloud Firestore collections (`dispatches`, `fleet`, `crew`, `billingBatches`, `payments`, `reconciliationSessions`, `reconciliationExceptions`, `auditLogs`, `clients`).
+    - Successfully deleted 18 records (6 dispatches, 4 fleet trucks, 8 crew members).
+    - Database is 100% clean and blank for fresh end-to-end testing from scratch.
   - **Verification**:
     - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
+    - Database verification: All collections 0 remaining documents.
 
 ---
 
 ## 🎯 Next Steps / Immediate Priorities
 
 1. **User Verification**:
-   - Verify save animations and modal interactions in Pre-Dispatch (`/pre-dispatch`) and Post-Dispatch (`/pre-dispatch/post-dispatch`).
+   - Test adding fresh trucks and crew in Fleet Directory (`/fleet`).
+   - Test fresh trip creation via Pre-Dispatch (`/pre-dispatch`) and Post-Dispatch (`/pre-dispatch/post-dispatch`).
 2. **Review Further Features**:
    - Await user instructions for next feature or UI enhancement.
