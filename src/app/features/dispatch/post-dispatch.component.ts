@@ -1085,10 +1085,10 @@ export class PostDispatchComponent implements OnInit {
       this.saveStep.set('SUCCESS');
       await new Promise(r => setTimeout(r, 1000));
 
-      // Step 3: Cleanly close modals and navigate to /ongoing-trips
+      // Step 3: Cleanly close modals and navigate to /trip-overview/:id
       this.showSaveConfirmModal.set(false);
       this.saveStep.set('CONFIRM');
-      this.router.navigate(['/ongoing-trips']);
+      this.router.navigate(['/trip-overview', newTrip.id]);
     } catch (err) {
       console.error('Error saving post-dispatch trip:', err);
       this.saveStep.set('CONFIRM');

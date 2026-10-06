@@ -5879,7 +5879,7 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
     - Integrated `<app-action-modal>` with `actionType="save"`, `itemType="Trip"`, and `selectedPlate()` label.
     - Added `showSaveConfirmModal` and `saveStep` signals.
     - Converted `onSubmitPostDispatch()` into validation check and modal trigger.
-    - Added `executeSavePostDispatch()` performing complete financial calculations, ending COH adjustments, truck counter increments, 1.1s saving animation delay, 1.0s success checkmark delay, and navigation to `/ongoing-trips`.
+    - Added `executeSavePostDispatch()` performing complete financial calculations, ending COH adjustments, truck counter increments, 1.1s saving animation delay, 1.0s success checkmark delay, and direct automatic navigation to `/trip-overview/:id`.
   - **Verification**:
     - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
 
