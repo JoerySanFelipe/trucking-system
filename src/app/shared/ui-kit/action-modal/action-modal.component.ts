@@ -155,7 +155,7 @@ export class ActionModalComponent {
         return `Approve ${this.itemType()}?`;
       case 'save':
       default:
-        return `Save ${this.itemType()}?`;
+        return 'Save Changes?';
     }
   }
 
@@ -171,7 +171,7 @@ export class ActionModalComponent {
         return `Confirm approval for this ${this.itemType().toLowerCase()}${label}?`;
       case 'save':
       default:
-        return `Are you sure you want to save the changes made to this ${this.itemType().toLowerCase()}${label}?`;
+        return 'Are you sure you want to save these changes? Once saved, they cannot be undone.';
     }
   }
 
@@ -228,7 +228,7 @@ export class ActionModalComponent {
         return `Approving ${this.itemType()}...`;
       case 'save':
       default:
-        return `Saving ${this.itemType()}...`;
+        return 'Saving Changes...';
     }
   }
 
@@ -267,7 +267,7 @@ export class ActionModalComponent {
         return `${this.itemType()} Approved!`;
       case 'save':
       default:
-        return `${this.itemType()} Saved!`;
+        return 'Changes Saved!';
     }
   }
 
