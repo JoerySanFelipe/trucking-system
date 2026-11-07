@@ -330,13 +330,13 @@ import { ReportExportService } from '../../core/services/report-export.service';
                     </span>
 
                     <!-- Row 2: Truck Rate (Same as Driver Name: text-[11px] font-medium text-slate-800) -->
-                    <span class="text-[11px] font-medium text-slate-800 tabular-nums">
-                      ₱{{ (trip.truckRate || trip.baseRate || 0) | number:'1.2-2' }}
+                    <span class="text-[11px] font-medium tabular-nums" [ngClass]="(trip.truckRate || trip.baseRate) ? 'text-slate-800' : 'text-slate-400 font-normal italic'">
+                      {{ (trip.truckRate || trip.baseRate) ? ('₱' + ((trip.truckRate || trip.baseRate) | number:'1.2-2')) : '—' }}
                     </span>
 
                     <!-- Row 3: Weight (Same as Driver Name: text-[11px] font-medium text-slate-800) -->
-                    <span class="text-[11px] font-medium text-slate-800 tabular-nums">
-                      {{ getTonnage(trip) | number:'1.2-2' }} Tons
+                    <span class="text-[11px] font-medium tabular-nums" [ngClass]="getTonnage(trip) > 0 ? 'text-slate-800' : 'text-slate-400 font-normal italic'">
+                      {{ getTonnage(trip) > 0 ? ((getTonnage(trip) | number:'1.2-2') + ' Tons') : '—' }}
                     </span>
                   </div>
                 </td>

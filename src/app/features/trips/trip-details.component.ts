@@ -245,10 +245,15 @@ import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal
                 </div>
               </div>
               <span class="text-[11px] text-blue-200/90 mt-2.5 font-medium flex items-center gap-1">
-                <span>Rate:</span>
-                <strong class="font-mono text-white">₱{{ (trip()?.pricing?.truckRate || trip()?.truckRate || trip()?.baseRate || 0) | number:'1.2-2' }}</strong>
-                <span class="text-blue-300">×</span>
-                <strong class="font-mono text-white">{{ (trip()?.cargo?.tonnage || trip()?.weightTons || trip()?.tonnage || 0) }} tons</strong>
+                <ng-container *ngIf="(trip()?.pricing?.truckRate || trip()?.truckRate || trip()?.baseRate) && (trip()?.cargo?.tonnage || trip()?.weightTons || trip()?.tonnage); else noRateFormula">
+                  <span>Rate:</span>
+                  <strong class="font-mono text-white">₱{{ (trip()?.pricing?.truckRate || trip()?.truckRate || trip()?.baseRate || 0) | number:'1.2-2' }}</strong>
+                  <span class="text-blue-300">×</span>
+                  <strong class="font-mono text-white">{{ (trip()?.cargo?.tonnage || trip()?.weightTons || trip()?.tonnage || 0) }} tons</strong>
+                </ng-container>
+                <ng-template #noRateFormula>
+                  <span class="text-blue-200/70 italic text-[11px]">Unassigned Rate / Weight</span>
+                </ng-template>
               </span>
             </div>
 
@@ -537,7 +542,7 @@ import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal
               </div>
 
               <div class="flex flex-col items-center justify-center text-center px-4 py-1">
-                <span class="text-xs font-bold text-slate-700 font-mono">{{ (trip()?.weightTons || trip()?.tonnage) ? ((trip()?.weightTons || trip()?.tonnage) + ' Tons Capacity') : '---' }}</span>
+                <span class="text-xs font-bold font-mono" [ngClass]="(trip()?.weightTons || trip()?.tonnage) ? 'text-slate-700' : 'text-slate-400 font-normal italic'">{{ (trip()?.weightTons || trip()?.tonnage) ? (((trip()?.weightTons || trip()?.tonnage) | number:'1.2-2') + ' Tons') : '---' }}</span>
                 <div class="w-full border-t border-dashed border-slate-300 my-2"></div>
               </div>
 
@@ -817,12 +822,16 @@ import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal
                 <div class="space-y-2 text-xs">
                   <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200">
                     <span class="text-slate-600 font-medium">Master Base Rate</span>
-                    <span class="font-mono font-bold text-slate-900">₱{{ (trip()?.truckRate || trip()?.baseRate || 0) | number:'1.2-2' }}{{ trip()?.rateType === 'PER_TON' ? ' / ton' : '' }}</span>
+                    <span class="font-mono font-bold" [ngClass]="(trip()?.truckRate || trip()?.baseRate) ? 'text-slate-900' : 'text-slate-400 font-normal italic'">
+                      {{ (trip()?.truckRate || trip()?.baseRate) ? ('₱' + ((trip()?.truckRate || trip()?.baseRate) | number:'1.2-2') + (trip()?.rateType === 'PER_TON' ? ' / ton' : '')) : '---' }}
+                    </span>
                   </div>
 
                   <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200">
                     <span class="text-slate-600 font-medium">Scale Weight (Tonnage)</span>
-                    <span class="font-mono font-bold text-slate-900">{{ trip()?.weightTons || trip()?.tonnage || 0 }} Tons</span>
+                    <span class="font-mono font-bold" [ngClass]="(trip()?.weightTons || trip()?.tonnage) ? 'text-slate-900' : 'text-slate-400 font-normal italic'">
+                      {{ (trip()?.weightTons || trip()?.tonnage) ? (((trip()?.weightTons || trip()?.tonnage) | number:'1.2-2') + ' Tons') : '---' }}
+                    </span>
                   </div>
 
                   <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200">

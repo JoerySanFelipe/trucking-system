@@ -68,7 +68,7 @@ export class DispatchStore {
           : '';
 
         const plate = t.truck?.plateNumber || t.plateNumber || '';
-        const drv = t.truck?.driver || { id: 'crew-d-1', name: t.driverName || 'Driver' };
+        const drv = t.truck?.driver || (t.driverName ? { id: 'crew-d-1', name: t.driverName } : { id: '', name: '' });
         const hlp = (t.truck?.helper && t.truck.helper.name && t.truck.helper.name !== 'Unassigned' && t.truck.helper.name !== 'None')
           ? t.truck.helper
           : (t.helperName && t.helperName !== 'Unassigned' && t.helperName !== 'None' ? { id: 'crew-h-1', name: t.helperName } : null);
@@ -79,21 +79,22 @@ export class DispatchStore {
 
         const commodity = t.cargo?.commodity || t.commodity || '';
         const bagCount = Number(t.cargo?.bagCount ?? t.bagCount ?? 0);
-        const tons = Number(t.cargo?.tonnage ?? t.weightTons ?? t.tonnage ?? 0);
+        const tons = (t.cargo?.tonnage !== undefined && t.cargo?.tonnage !== null)
+          ? Number(t.cargo.tonnage)
+          : (t.weightTons !== undefined && t.weightTons !== null ? Number(t.weightTons) : (t.tonnage !== undefined && t.tonnage !== null ? Number(t.tonnage) : undefined));
 
         const rType = t.pricing?.rateType || t.rateType || 'PER_TON';
-        const rate = Number(t.pricing?.truckRate ?? t.truckRate ?? t.baseRate ?? 0);
+        const rate = (t.pricing?.truckRate !== undefined && t.pricing?.truckRate !== null)
+          ? Number(t.pricing.truckRate)
+          : (t.truckRate !== undefined && t.truckRate !== null ? Number(t.truckRate) : (t.baseRate !== undefined && t.baseRate !== null ? Number(t.baseRate) : undefined));
+
         const rerouteAmount = t.pricing?.rerouteFee !== undefined 
           ? Number(t.pricing.rerouteFee) 
           : (t.rerouteFee !== undefined ? Number(t.rerouteFee) : (t.rerouteFeeApplied ? 3600 : 0));
         const extra = Number(t.pricing?.extraFees ?? t.extraFees ?? 0);
-        const freight = Number(t.pricing?.grossFreight ?? t.totalFreightCharge ?? t.freightRevenue ?? FinanceCalculator.calculateFreight(
-          rType,
-          rate,
-          tons,
-          false,
-          rerouteAmount + extra
-        ));
+        const freight = (t.pricing?.grossFreight !== undefined && t.pricing?.grossFreight !== null)
+          ? Number(t.pricing.grossFreight)
+          : (t.totalFreightCharge !== undefined && t.totalFreightCharge !== null ? Number(t.totalFreightCharge) : (t.freightRevenue !== undefined && t.freightRevenue !== null ? Number(t.freightRevenue) : undefined));
 
         const dSal = Number(t.payroll?.driverSalary ?? t.driverSalary ?? 0);
         const hSal = Number(t.payroll?.helperSalary ?? t.helperSalary ?? 0);
@@ -118,7 +119,7 @@ export class DispatchStore {
           : Math.round((opExpenses + totalPayroll) * 100) / 100;
         const netIncome = t.netIncome !== undefined
           ? Number(t.netIncome)
-          : Math.round((freight - totalTripCost) * 100) / 100;
+          : (freight !== undefined ? Math.round((freight - totalTripCost) * 100) / 100 : undefined);
 
         return {
           ...t,
@@ -143,7 +144,7 @@ export class DispatchStore {
           cargo: {
             commodity,
             bagCount,
-            tonnage: tons
+            ...(tons !== undefined ? { tonnage: tons } : {})
           },
           truck: {
             plateNumber: plate,
@@ -152,10 +153,10 @@ export class DispatchStore {
           },
           pricing: {
             rateType: rType,
-            truckRate: rate,
+            ...(rate !== undefined ? { truckRate: rate } : {}),
             rerouteFee: rerouteAmount,
             extraFees: extra,
-            grossFreight: freight
+            ...(freight !== undefined ? { grossFreight: freight } : {})
           },
           payroll: {
             driverSalary: dSal,
@@ -253,22 +254,33 @@ export class DispatchStore {
 
   async addTrip(tripData: Partial<Trip>): Promise<Trip> {
     const newId = tripData.id || 'trp-' + Date.now();
-    const rateType = tripData.pricing?.rateType || tripData.rateType || (tripData.truckRate && tripData.truckRate > 5000 ? 'FLAT_RATE' : 'PER_TON');
-    const rate = Number(tripData.pricing?.truckRate ?? tripData.truckRate ?? tripData.baseRate) || 1100;
-    const tons = Number(tripData.cargo?.tonnage ?? tripData.weightTons ?? tripData.tonnage) || 32.5;
+    const rateType = tripData.pricing?.rateType || tripData.rateType || 'PER_TON';
+    
+    // Read raw rate & tons strictly without phantom defaults
+    const rawRate = tripData.pricing?.truckRate ?? tripData.truckRate ?? tripData.baseRate;
+    const rate = (rawRate !== undefined && rawRate !== null && !isNaN(Number(rawRate))) 
+      ? Number(rawRate) 
+      : undefined;
 
-    // 1. Calculate Freight Revenue
+    const rawTons = tripData.cargo?.tonnage ?? tripData.weightTons ?? tripData.tonnage;
+    const tons = (rawTons !== undefined && rawTons !== null && !isNaN(Number(rawTons))) 
+      ? Number(rawTons) 
+      : undefined;
+
+    // 1. Calculate Freight Revenue only if rate or tons are provided
     const rerouteAmount = tripData.pricing?.rerouteFee !== undefined 
       ? Number(tripData.pricing.rerouteFee) 
       : (tripData.rerouteFee !== undefined ? Number(tripData.rerouteFee) : (tripData.rerouteFeeApplied ? 3600 : 0));
     const extra = Number(tripData.pricing?.extraFees ?? tripData.extraFees ?? 0);
-    const freight = FinanceCalculator.calculateFreight(
-      rateType,
-      rate,
-      tons,
-      false,
-      rerouteAmount + extra
-    );
+    const freight = (rate !== undefined && (rate > 0 || (tons !== undefined && tons > 0)))
+      ? FinanceCalculator.calculateFreight(
+          rateType,
+          rate || 0,
+          tons || 0,
+          false,
+          rerouteAmount + extra
+        )
+      : undefined;
 
     const cohList = tripData.cashLedger?.entries || tripData.cohEntries || [];
     const carryover = tripData.cashLedger?.previousCarryover || tripData.previousCarryover || {
@@ -289,10 +301,10 @@ export class DispatchStore {
     const helperSal = Number(tripData.payroll?.helperSalary ?? tripData.helperSalary) || 0;
     const totalPayroll = driverSal + helperSal;
     const totalTripCost = Math.round((opExpenses + totalPayroll) * 100) / 100;
-    const net = Math.round((freight - totalTripCost) * 100) / 100;
+    const net = freight !== undefined ? Math.round((freight - totalTripCost) * 100) / 100 : undefined;
 
-    const plate = tripData.truck?.plateNumber || tripData.plateNumber || 'CCK 5273';
-    const driver = tripData.truck?.driver || { id: 'crew-001', name: tripData.driverName || 'Driver' };
+    const plate = tripData.truck?.plateNumber || tripData.plateNumber || '';
+    const driver = tripData.truck?.driver || (tripData.driverName ? { id: 'crew-001', name: tripData.driverName } : { id: '', name: '' });
     const helper = tripData.truck?.helper ?? (tripData.helperName ? { id: 'crew-002', name: tripData.helperName } : null);
 
     // Ensure tripNumber and tloNumber are strictly numeric or clean string if provided
@@ -332,7 +344,7 @@ export class DispatchStore {
       cargo: {
         commodity,
         bagCount,
-        tonnage: tons
+        ...(tons !== undefined ? { tonnage: tons } : {})
       },
       truck: {
         plateNumber: plate,
@@ -341,10 +353,10 @@ export class DispatchStore {
       },
       pricing: {
         rateType,
-        truckRate: rate,
+        ...(rate !== undefined ? { truckRate: rate } : {}),
         rerouteFee: rerouteAmount,
         extraFees: extra,
-        grossFreight: freight
+        ...(freight !== undefined ? { grossFreight: freight } : {})
       },
       payroll: {
         driverSalary: driverSal,
@@ -529,8 +541,8 @@ export class DispatchStore {
   }
 
   private serializeCleanTripForFirestore(t: Trip): any {
-    const plate = t.truck?.plateNumber || t.plateNumber || 'CCK 5273';
-    const drv = t.truck?.driver || { id: 'crew-d-1', name: t.driverName || 'Driver' };
+    const plate = t.truck?.plateNumber || t.plateNumber || '';
+    const drv = t.truck?.driver || (t.driverName ? { id: 'crew-d-1', name: t.driverName } : { id: '', name: '' });
     const hlp = (t.truck?.helper && t.truck.helper.name && t.truck.helper.name !== 'Unassigned' && t.truck.helper.name !== 'None') 
       ? { id: t.truck.helper.id || 'crew-h-1', name: t.truck.helper.name }
       : (t.helperName && t.helperName !== 'Unassigned' && t.helperName !== 'None' ? { id: 'crew-h-1', name: t.helperName } : null);
@@ -541,13 +553,20 @@ export class DispatchStore {
 
     const commodity = t.cargo?.commodity || t.commodity || '';
     const bagCount = Number(t.cargo?.bagCount ?? t.bagCount ?? 0);
-    const tons = Number(t.cargo?.tonnage ?? t.weightTons ?? t.tonnage ?? 0);
+    const tons = (t.cargo?.tonnage !== undefined && t.cargo?.tonnage !== null)
+      ? Number(t.cargo.tonnage)
+      : (t.weightTons !== undefined && t.weightTons !== null ? Number(t.weightTons) : (t.tonnage !== undefined && t.tonnage !== null ? Number(t.tonnage) : undefined));
 
     const rType = t.pricing?.rateType || t.rateType || 'PER_TON';
-    const rate = Number(t.pricing?.truckRate ?? t.truckRate ?? t.baseRate ?? 0);
+    const rate = (t.pricing?.truckRate !== undefined && t.pricing?.truckRate !== null)
+      ? Number(t.pricing.truckRate)
+      : (t.truckRate !== undefined && t.truckRate !== null ? Number(t.truckRate) : (t.baseRate !== undefined && t.baseRate !== null ? Number(t.baseRate) : undefined));
+
     const reroute = Number(t.pricing?.rerouteFee ?? t.rerouteFee ?? (t.rerouteFeeApplied ? 3600 : 0));
     const extra = Number(t.pricing?.extraFees ?? t.extraFees ?? 0);
-    const gross = Number(t.pricing?.grossFreight ?? t.totalFreightCharge ?? t.freightRevenue ?? 0);
+    const gross = (t.pricing?.grossFreight !== undefined && t.pricing?.grossFreight !== null)
+      ? Number(t.pricing.grossFreight)
+      : (t.totalFreightCharge !== undefined && t.totalFreightCharge !== null ? Number(t.totalFreightCharge) : (t.freightRevenue !== undefined && t.freightRevenue !== null ? Number(t.freightRevenue) : undefined));
 
     const dSal = Number(t.payroll?.driverSalary ?? t.driverSalary ?? 0);
     const hSal = Number(t.payroll?.helperSalary ?? t.helperSalary ?? 0);
@@ -572,7 +591,7 @@ export class DispatchStore {
       : Math.round((opExpenses + totalPayroll) * 100) / 100;
     const netIncome = t.netIncome !== undefined
       ? Number(t.netIncome)
-      : Math.round((gross - totalTripCost) * 100) / 100;
+      : (gross !== undefined ? Math.round((gross - totalTripCost) * 100) / 100 : undefined);
 
     return {
       id: t.id,
@@ -598,7 +617,7 @@ export class DispatchStore {
       cargo: {
         commodity,
         bagCount,
-        tonnage: tons
+        ...(tons !== undefined ? { tonnage: tons } : {})
       },
 
       truck: {
@@ -609,10 +628,10 @@ export class DispatchStore {
 
       pricing: {
         rateType: rType,
-        truckRate: rate,
+        ...(rate !== undefined ? { truckRate: rate } : {}),
         rerouteFee: reroute,
         extraFees: extra,
-        grossFreight: gross
+        ...(gross !== undefined ? { grossFreight: gross } : {})
       },
 
       payroll: {
@@ -623,7 +642,7 @@ export class DispatchStore {
 
       operatingExpenses: opExpenses,
       totalTripCost: totalTripCost,
-      netIncome: netIncome,
+      ...(netIncome !== undefined ? { netIncome: netIncome } : {}),
 
       cashLedger: {
         previousCarryover: {

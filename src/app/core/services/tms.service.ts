@@ -145,7 +145,7 @@ export class TmsService {
     
     const unbilledFreight = list
       .filter(d => d.billingStatus !== 'SUBMITTED')
-      .reduce((sum, d) => sum + d.totalFreightCharge, 0);
+      .reduce((sum, d) => sum + (d.totalFreightCharge || 0), 0);
 
     const typoDiscrepancies = list.filter(d => d.podStatus === 'FLAGGED_BLURRY').length;
 

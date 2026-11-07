@@ -299,11 +299,11 @@ export class BillingQueueComponent {
   });
 
   draftTotalWeight = computed(() => {
-    return this.selectedTripObjects().reduce((sum, t) => sum + t.tonnage, 0);
+    return this.selectedTripObjects().reduce((sum, t) => sum + (t.tonnage || 0), 0);
   });
 
   draftTotalFreight = computed(() => {
-    return this.selectedTripObjects().reduce((sum, t) => sum + t.totalFreightCharge, 0);
+    return this.selectedTripObjects().reduce((sum, t) => sum + (t.totalFreightCharge || 0), 0);
   });
 
   openDraftModal() {

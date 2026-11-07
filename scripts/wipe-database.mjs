@@ -64,3 +64,4 @@ wipeDatabase()
     console.error('Fatal error during wipe:', err);
     process.exit(1);
   });
+

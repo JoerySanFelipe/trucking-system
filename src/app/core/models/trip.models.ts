@@ -28,17 +28,17 @@ export interface TripRoute {
 }
 
 export interface TripCargo {
-  commodity: string;
-  bagCount: number;
-  tonnage: number;
+  commodity?: string;
+  bagCount?: number;
+  tonnage?: number;
 }
 
 export interface TripPricing {
-  rateType: RateType;
-  truckRate: number;
-  rerouteFee: number;
-  extraFees: number;
-  grossFreight: number;
+  rateType?: RateType;
+  truckRate?: number;
+  rerouteFee?: number;
+  extraFees?: number;
+  grossFreight?: number;
 }
 
 export interface TripPayroll {
@@ -81,10 +81,10 @@ export interface Trip {
   destination: string;
   dispatchedAt: string;    // ISO date string
   deliveredAt?: string;
-  tonnage: number;
-  baseRate: number;
-  rateType: RateType;
-  totalFreightCharge: number;
+  tonnage?: number;
+  baseRate?: number;
+  rateType?: RateType;
+  totalFreightCharge?: number;
   status: TripStatus;
   podStatus: PODStatus;
 

@@ -5899,9 +5899,35 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
   - Verified 100% blank baseline: All collections confirmed at **0 documents**.
 - **System Health**: Clean slate for fresh user workflows and testing.
 
+### [2026-11-08] 🛡️ PURGED PHANTOM PRE-DISPATCH DATA: ELIMINATION OF HARDCODED 1100 RATE & 32.5 TONNAGE
+- **Root-Cause Investigation**:
+  - Found that in [`dispatch.store.ts`](file:///c:/kudecode/porbido-trucking/src/app/core/application/stores/dispatch.store.ts) inside `addTrip()`, `rate` and `tons` contained synthetic default fallbacks:
+    ```typescript
+    const rate = Number(tripData.pricing?.truckRate ?? tripData.truckRate ?? tripData.baseRate) || 1100;
+    const tons = Number(tripData.cargo?.tonnage ?? tripData.weightTons ?? tripData.tonnage) || 32.5;
+    ```
+  - When saving a pre-dispatched trip without rate or weight, JavaScript evaluated `0 || 1100` as `1100` and `0 || 32.5` as `32.5`. This triggered `FinanceCalculator.calculateFreight(...)` producing a phantom ₱35,750 gross freight and persisting `tonnage: 32.5` and `truckRate: 1100` directly into Cloud Firestore `/dispatches`.
+  - Discovered phantom fallback strings for assets and driver names (`|| 'CCK 5273'`, `|| 'Driver'`) in `addTrip()` and `serializeCleanTripForFirestore()`.
+- **Architectural Fix & Strict Data Fidelity**:
+  - **`dispatch.store.ts`**:
+    - Eliminated all synthetic defaults (`|| 1100`, `|| 32.5`, `'CCK 5273'`, `'Driver'`). Unentered rate and tons now evaluate strictly to `undefined` or only populated when explicitly entered.
+    - Updated `serializeCleanTripForFirestore()` so unentered `tonnage` and `truckRate` are omitted cleanly from the Firestore document payload.
+    - Updated `initLiveSync()` to normalize unassigned rates and tons as `undefined` rather than coercing them into numbers.
+  - **`trip.models.ts`**:
+    - Updated `TripCargo`, `TripPricing`, and `Trip` models: `tonnage?: number`, `baseRate?: number`, `truckRate?: number`, `weightTons?: number`, `totalFreightCharge?: number`.
+  - **`dispatch.component.ts`**:
+    - Purged explicit 0 assignment for non-pre-dispatch fields (`truckRate`, `weightTons`, `baseRate`, `tonnage`, `freightRevenue`, `totalFreightCharge`).
+  - **Presentation Layer Clean Representation**:
+    - **Ongoing Trips Hub ([`trips.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trips.component.ts))**: Col 6 (Truck Rate & Weight) now conditionally renders clean muted dashes (`—`) when unentered rather than phantom numbers or `0.00`.
+    - **Completed Trips ([`completed-trips.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/completed-trips.component.ts))**: Clean dash representation for unentered rates or weights.
+    - **Trip Overview ([`trip-details.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trip-details.component.ts))**: Hero header shows `Unassigned Rate / Weight` when not yet established, and Scale Weight & Base Rate cards display `---`.
+- **Verification**:
+  - Executed clean database wipe removing test dispatches.
+  - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
+
 ---
 
 ## 🎯 Next Steps / Immediate Priorities
 
 1. **User Directives**:
-   - Proceed with user-defined tasks and new feature implementations on the pristine database baseline.
+   - Verify fresh Pre-Dispatch creation in `/pre-dispatch` and confirm that only entered fields exist in the trip record and table views.

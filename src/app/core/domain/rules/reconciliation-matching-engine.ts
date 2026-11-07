@@ -87,7 +87,7 @@ export class ReconciliationMatchingEngine {
 
         for (const candidate of candidates) {
           if (!matchedLineIds.has(candidate.id) && 
-              Math.abs(candidate.payableAmount - trip.totalFreightCharge) <= this.HEURISTIC_TOLERANCE) {
+              Math.abs(candidate.payableAmount - (trip.totalFreightCharge || 0)) <= this.HEURISTIC_TOLERANCE) {
             matchedLine = candidate;
             matchMethod = 'FALLBACK_HEURISTIC';
             break;
@@ -99,8 +99,8 @@ export class ReconciliationMatchingEngine {
         matchedTripIds.add(trip.id);
         matchedLineIds.add(matchedLine.id);
 
-        const rawAmountVariance = matchedLine.payableAmount - trip.totalFreightCharge;
-        const rawWeightVariance = matchedLine.weight - trip.tonnage;
+        const rawAmountVariance = matchedLine.payableAmount - (trip.totalFreightCharge || 0);
+        const rawWeightVariance = matchedLine.weight - (trip.tonnage || 0);
 
         // Epsilon-safe financial comparison (avoids IEEE 754 precision issues)
         const hasAmountDiff = Math.abs(rawAmountVariance) > this.CURRENCY_EPSILON;
@@ -120,7 +120,7 @@ export class ReconciliationMatchingEngine {
       } else {
         // Pass 4: Missing in Client Statement (Unclaimed Porbido Revenue)
         exceptions.push(
-          this.createException(sessionId, 'MISSING_IN_CLIENT', 'NONE', -trip.totalFreightCharge, -trip.tonnage, trip, undefined)
+          this.createException(sessionId, 'MISSING_IN_CLIENT', 'NONE', -(trip.totalFreightCharge || 0), -(trip.tonnage || 0), trip, undefined)
         );
       }
     }

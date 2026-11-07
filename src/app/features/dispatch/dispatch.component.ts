@@ -536,8 +536,6 @@ export class DispatchComponent implements OnInit {
             name: helperMember.name
           } : (helperName !== 'Unassigned' ? { id: 'crew-h-1', name: helperName } : null)
         },
-        truckRate: 0,
-        weightTons: 0,
         cost: initialAdvance,
         costItems: [],
         cohEntries: cohEntries,
@@ -547,19 +545,14 @@ export class DispatchComponent implements OnInit {
           fromTripId: carryover.lastTripId,
           fromTloNumber: carryover.lastTripTloNumber
         } : undefined,
-        freightRevenue: 0,
         plateNumber: this.selectedPlate(),
         driverName: driverName,
         helperName: helperName !== 'Unassigned' ? helperName : '',
         origin: '',
         destination: '',
         commodity: '',
-        rateType: 'PER_TON',
-        baseRate: 0,
-        tonnage: 0,
         rerouteFeeApplied: false,
         extraFees: 0,
-        totalFreightCharge: 0,
         driverSalary: 0,
         helperSalary: 0,
         dispatchedAt: new Date(this.dispatchDate).toISOString(),

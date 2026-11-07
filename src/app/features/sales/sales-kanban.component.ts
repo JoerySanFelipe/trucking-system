@@ -270,8 +270,8 @@ export class SalesKanbanComponent {
             plateNumber = t.plateNumber;
             driverName = t.driverName;
             route = `${t.origin} -> ${t.destination}`;
-            tonnage = t.tonnage;
-            porbidoCharge = t.totalFreightCharge;
+            tonnage = t.tonnage || 0;
+            porbidoCharge = t.totalFreightCharge || 0;
             date = t.dispatchedAt;
           }
         }

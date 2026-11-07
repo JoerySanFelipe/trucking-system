@@ -97,8 +97,8 @@ export class BillingStore {
   }
 
   async createDraftBatch(trips: TripDispatch[], client: string, billingPeriod: string): Promise<BillingBatch> {
-    const totalWeight = trips.reduce((sum, t) => sum + t.tonnage, 0);
-    const grossFreight = trips.reduce((sum, t) => sum + t.totalFreightCharge, 0);
+    const totalWeight = trips.reduce((sum, t) => sum + (t.tonnage || 0), 0);
+    const grossFreight = trips.reduce((sum, t) => sum + (t.totalFreightCharge || 0), 0);
     const batchNumber = `BILL-2026-${(this.batches().length + 1).toString().padStart(4, '0')}`;
 
     const newBatch: BillingBatch = {

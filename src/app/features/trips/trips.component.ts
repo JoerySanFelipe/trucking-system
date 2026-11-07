@@ -318,12 +318,19 @@ import { ReportExportService } from '../../core/services/report-export.service';
                 <!-- Col 6: Truck Rate (Rate without /Ton, Weight below) -->
                 <td class="text-left font-mono">
                   <div class="flex flex-col">
-                    <span class="font-bold text-slate-900 text-xs tabular-nums">
+                    <span *ngIf="trip.truckRate || trip.baseRate; else noRate" class="font-bold text-slate-900 text-xs tabular-nums">
                       ₱{{ (trip.truckRate || trip.baseRate || 0) | number:'1.2-2' }}
                     </span>
-                    <span class="form-hint !text-[11px] font-mono tabular-nums block mt-0.5">
+                    <ng-template #noRate>
+                      <span class="text-slate-400 font-normal italic text-xs">—</span>
+                    </ng-template>
+
+                    <span *ngIf="trip.weightTons || trip.tonnage; else noWeight" class="form-hint !text-[11px] font-mono tabular-nums block mt-0.5">
                       {{ (trip.weightTons || trip.tonnage || 0) | number:'1.2-2' }} Tons
                     </span>
+                    <ng-template #noWeight>
+                      <span class="text-slate-400 font-normal italic text-[11px]">—</span>
+                    </ng-template>
                   </div>
                 </td>
 
