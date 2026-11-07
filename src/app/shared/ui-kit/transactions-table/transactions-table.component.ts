@@ -305,11 +305,11 @@ import { ModalTeleportDirective } from '../../directives/modal-teleport.directiv
                 
                 <!-- Debit Categories -->
                 <ng-container *ngIf="newCOHType() === 'DEBIT'">
+                  <option value="SOP" class="text-slate-800 font-medium">SOP</option>
                   <option value="DIESEL" class="text-slate-800 font-medium">Fuel</option>
                   <option value="TOLL_FEES" class="text-slate-800 font-medium">Toll</option>
                   <option value="FOOD_PER_DIEM" class="text-slate-800 font-medium">Meals / Foods</option>
                   <option value="TRUCK_REPAIR" class="text-slate-800 font-medium">Maintenance</option>
-                  <option value="SOP" class="text-slate-800 font-medium">SOP</option>
                 </ng-container>
 
                 <!-- Credit Categories -->
