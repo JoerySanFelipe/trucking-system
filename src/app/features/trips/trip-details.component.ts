@@ -637,13 +637,40 @@ import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/curre
                   <span class="text-2xl font-bold text-slate-300 select-none">−</span>
                 </div>
 
-                <!-- Stage 3: Expenses Spent -->
+                <!-- Stage 3: Operating Expenses -->
                 <div class="flex flex-col justify-between bg-white border border-slate-200 rounded-2xl px-6 py-5 flex-1 min-w-[180px] shadow-xs">
                   <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono mb-2 block">Crew Expenses</span>
                   <span class="font-mono font-bold text-xl tabular-nums text-rose-600 block">
                     ₱{{ totalTripExpenses() | number:'1.2-2' }}
                   </span>
-                  <span class="text-[10px] font-semibold text-rose-500 mt-2 block">Fuel, toll, meals and others</span>
+                  <span class="text-[10px] font-semibold text-rose-500 mt-2 block">Fuel, toll, meals &amp; SOP</span>
+                </div>
+
+                <!-- Connector: − -->
+                <div class="flex items-center justify-center self-center">
+                  <span class="text-2xl font-bold text-slate-300 select-none">−</span>
+                </div>
+
+                <!-- Stage 4: Crew Cash Advance (Dedicated KPI Card) -->
+                <div class="flex flex-col justify-between bg-white border rounded-2xl px-6 py-5 flex-1 min-w-[180px] shadow-xs"
+                     [ngClass]="totalTripCA() > 0 ? 'border-amber-200 bg-amber-50/20' : 'border-slate-200'">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider font-mono"
+                          [ngClass]="totalTripCA() > 0 ? 'text-amber-800' : 'text-slate-400'">
+                      Cash Advance
+                    </span>
+                    <span *ngIf="totalTripCA() > 0" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
+                      PAYROLL CA
+                    </span>
+                  </div>
+                  <span class="font-mono font-bold text-xl tabular-nums block"
+                        [ngClass]="totalTripCA() > 0 ? 'text-amber-600' : 'text-slate-400'">
+                    ₱{{ totalTripCA() | number:'1.2-2' }}
+                  </span>
+                  <span class="text-[10px] font-semibold mt-2 block"
+                        [ngClass]="totalTripCA() > 0 ? 'text-amber-600' : 'text-slate-400'">
+                    {{ totalTripCA() > 0 ? 'Deducted from payroll' : 'No advance taken' }}
+                  </span>
                 </div>
 
                 <!-- Connector: = -->
@@ -651,7 +678,7 @@ import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/curre
                   <span class="text-2xl font-bold text-slate-300 select-none">=</span>
                 </div>
 
-                <!-- Stage 4: Ending Cash Balance -->
+                <!-- Stage 5: Ending Cash Balance -->
                 <div class="flex flex-col justify-between bg-white border-2 rounded-2xl px-6 py-5 flex-1 min-w-[200px] shadow-xs"
                      [ngClass]="netCOHBalance() >= 0 ? 'border-emerald-200' : 'border-rose-200'">
                   <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono mb-2 block">Ending Cash on hand</span>
@@ -2067,10 +2094,18 @@ export class TripDetailsComponent implements OnInit {
     return this.totalCOHCredit() - this.totalCOHDebit();
   });
 
+  // Total Cash Advance allocated to Driver & Helper (settled in payroll)
+  totalTripCA = computed(() => {
+    return this.cohList()
+      .filter(e => e.type === 'DEBIT' && (e.category === 'CASH_ADVANCE_DRIVER' || e.category === 'CASH_ADVANCE_HELPER'))
+      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  });
+
+  // Trip Operating Expenses strictly exclude Cash Advance (since CA is an employee advance settled in payroll, not a company operating expense)
   totalTripExpenses = computed(() => {
     const cohDebits = this.cohList()
-      .filter(e => e.type === 'DEBIT')
-      .reduce((sum, e) => sum + e.amount, 0);
+      .filter(e => e.type === 'DEBIT' && e.category !== 'CASH_ADVANCE_DRIVER' && e.category !== 'CASH_ADVANCE_HELPER')
+      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
     if (cohDebits > 0) {
       return cohDebits;
@@ -2561,6 +2596,26 @@ export class TripDetailsComponent implements OnInit {
     const debits = updated
       .filter(e => e.type === 'DEBIT')
       .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+    // If deleted entry is a Cash Advance, also remove it from FleetStore crew records
+    const tloRef = String(t.tloNumber || t.tripNumber || '');
+    if (entryData.category === 'CASH_ADVANCE_DRIVER') {
+      const driverName = t.truck?.driver?.name || t.driverName;
+      if (driverName) {
+        const driverMember = this.fleetStore.getCrewByName(driverName);
+        if (driverMember) {
+          await this.fleetStore.removeCashAdvanceByTrip(driverMember.id, tloRef, Number(entryData.amount));
+        }
+      }
+    } else if (entryData.category === 'CASH_ADVANCE_HELPER') {
+      const helperName = t.truck?.helper?.name || t.helperName;
+      if (helperName) {
+        const helperMember = this.fleetStore.getCrewByName(helperName);
+        if (helperMember) {
+          await this.fleetStore.removeCashAdvanceByTrip(helperMember.id, tloRef, Number(entryData.amount));
+        }
+      }
+    }
 
     await this.dispatchStore.updateTrip(t.id, {
       cohEntries: updated,

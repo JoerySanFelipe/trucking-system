@@ -144,7 +144,13 @@ import { ModalTeleportDirective } from '../../directives/modal-teleport.directiv
                 {{ (entry.timestamp || entry.date) | date:'mediumDate' }}
               </td>
               <td class="text-xs text-left font-medium text-slate-800 break-words whitespace-normal leading-relaxed">
-                {{ entry.description }}
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span>{{ entry.description }}</span>
+                  <span *ngIf="entry.category === 'CASH_ADVANCE_DRIVER' || entry.category === 'CASH_ADVANCE_HELPER'"
+                        class="text-[9px] font-bold font-mono px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 uppercase tracking-tight">
+                    Cash Advance
+                  </span>
+                </div>
               </td>
               <td class="text-right font-mono font-bold text-xs tabular-nums !text-emerald-600">
                 <span *ngIf="entry.type === 'CREDIT'" class="!text-emerald-600 font-bold">+₱{{ entry.amount | number:'1.2-2' }}</span>
@@ -310,8 +316,6 @@ import { ModalTeleportDirective } from '../../directives/modal-teleport.directiv
                   <option value="TOLL_FEES" class="text-slate-800 font-medium">Toll</option>
                   <option value="FOOD_PER_DIEM" class="text-slate-800 font-medium">Meals / Foods</option>
                   <option value="TRUCK_REPAIR" class="text-slate-800 font-medium">Maintenance</option>
-                  <option value="CASH_ADVANCE_DRIVER" class="text-slate-800 font-medium">Cash Advance - Driver</option>
-                  <option value="CASH_ADVANCE_HELPER" class="text-slate-800 font-medium">Cash Advance - Helper</option>
                 </ng-container>
 
                 <!-- Credit Categories -->

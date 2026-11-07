@@ -316,6 +316,27 @@ export class FleetStore {
     return newRecord;
   }
 
+  async removeCashAdvanceByTrip(crewId: string, tripRef: string, amount: number): Promise<void> {
+    let updatedList: CashAdvanceRecord[] = [];
+    this.crew.update(list =>
+      list.map(c => {
+        if (c.id === crewId) {
+          let removed = false;
+          updatedList = (c.cashAdvances || []).filter(ca => {
+            if (!removed && ca.deductedOnTripNumber === tripRef && Number(ca.amount) === Number(amount)) {
+              removed = true;
+              return false;
+            }
+            return true;
+          });
+          return { ...c, cashAdvances: updatedList };
+        }
+        return c;
+      })
+    );
+    await this.firestore.updateDocument('crew', crewId, { cashAdvances: updatedList });
+  }
+
   async recordSalaryPayment(crewId: string, record: Omit<CrewSalaryRecord, 'id'>): Promise<CrewSalaryRecord> {
     const newRecord: CrewSalaryRecord = {
       ...record,
