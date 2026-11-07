@@ -120,6 +120,27 @@
 
 ---
 
+### [2026-11-08] 💰 TRIP CASH ACCOUNTING & CASH ADVANCE ARCHITECTURAL UNIFICATION
+
+**Scope**: In `src/app/core/models/trip.models.ts`, `src/app/core/models/fleet.models.ts`, `src/app/core/application/stores/fleet.store.ts`, `src/app/features/trips/trip-details.component.ts`, `src/app/shared/ui-kit/transactions-table/transactions-table.component.ts`, and `src/app/features/payroll/payroll.component.ts`:
+- **Clean Separation of Concerns (Operating Expenses vs. Cash Advance)**:
+  - Disentangled employee salary advances from company operational trip costs. Cash Advances taken from trip cash surplus are recorded as cash ledger disbursements but strictly excluded from `totalTripExpenses()` so they are not deducted twice from trip net profit.
+  - Accounting Equation:
+    $$\text{Previous Carryover} + \text{Trip Cash Allowance} - \text{Crew Expenses} - \text{Cash Advance} = \text{Ending Cash on Hand}$$
+- **Dedicated Cash Advance KPI Card**:
+  - Inserted a 4th stage KPI card in the Accounting Equation row on `TripDetailsComponent` (`Stage 4: Cash Advance`), displaying total crew CA with an amber badge (`PAYROLL CA`) and clear status indicators (`Deducted from payroll` or `No advance taken`).
+- **Streamlined Add Cash Entry Modal (Zero Confusion)**:
+  - Removed `Cash Advance - Driver` and `Cash Advance - Helper` options from the Add Cash Entry dropdown in `TransactionsTableComponent`. The modal is now strictly dedicated to actual trip operating expenses (`None`, `SOP`, `Fuel`, `Toll`, `Meals / Foods`, `Maintenance`).
+  - Unified all Cash Advance recording exclusively through the **"Allocate CA"** modal with cash surplus budget guardrails and presets.
+- **Transactions Table Badge Enhancement**:
+  - Automatically tags allocated CA entries in the Cash Ledger table with an amber `[CASH ADVANCE]` badge, clearly distinguishing employee drawings from truck expenses.
+- **Bi-directional Fleet & Payroll Sync**:
+  - Added `removeCashAdvanceByTrip()` to `FleetStore` so deleting a CA line from the transactions table cleans up the corresponding pending advance in the crew profile.
+  - Extended `CashAdvanceStatus` to include `'PENDING'` alongside `'UNPAID' | 'DEDUCTED' | 'PAID'` and harmonized `PayrollComponent` deductions.
+- **Compiler Proof**: Validated via `npx ng build --configuration=development` — **Exit Code 0** (57.58s clean build, 0 errors).
+
+---
+
 ### [2026-09-06] 💼 ENTERPRISE DRIVER & HELPER PAYROLL CONSOLE: COMPLETE OVERHAUL & 1-CLICK PAYSLIPS
 
 **Scope**: In `src/app/features/payroll/payroll.component.ts`, `src/app/core/models/payroll.models.ts`, `src/app/core/models/index.ts`, `src/app/core/infrastructure/export/payslip-pdf.builder.ts`, and `src/app/core/infrastructure/export/index.ts`:
