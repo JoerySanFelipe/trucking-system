@@ -881,7 +881,7 @@ export class PayrollComponent {
     // 1. Initialize for all registered crew members
     for (const c of crewList) {
       const unpaidCaTotal = (c.cashAdvances || [])
-        .filter(ca => ca.status === 'UNPAID')
+        .filter(ca => ca.status === 'UNPAID' || ca.status === 'PENDING')
         .reduce((sum, ca) => sum + (Number(ca.amount) || 0), 0);
 
       map.set(c.id, {

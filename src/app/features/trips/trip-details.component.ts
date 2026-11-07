@@ -29,11 +29,12 @@ export interface ProofItem {
 import { TransactionsTableComponent, CarryoverBalance } from '../../shared/ui-kit/transactions-table/transactions-table.component';
 import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.directive';
 import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal.component';
+import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/currency-field.component';
 
 @Component({
   selector: 'app-trip-details',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppDatePipe, TransactionsTableComponent, ModalTeleportDirective, ProofModalComponent],
+  imports: [CommonModule, FormsModule, AppDatePipe, TransactionsTableComponent, ModalTeleportDirective, ProofModalComponent, CurrencyFieldComponent],
   template: `
     <div class="w-full space-y-6 animate-fade-in-up">
 
@@ -664,9 +665,11 @@ import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal
                     </span>
                     <button
                       *ngIf="netCOHBalance() > 0"
-                      (click)="convertUnspentToCashAdvance()"
-                      class="btn-secondary text-[10px] font-semibold py-0.5 px-2 rounded-full cursor-pointer">
-                      Convert
+                      (click)="openAllocateCAModal()"
+                      type="button"
+                      class="btn-secondary text-[10px] font-semibold py-0.5 px-2.5 rounded-full cursor-pointer hover:bg-slate-100 transition-colors inline-flex items-center gap-1 shadow-2xs">
+                      <span class="material-symbols-outlined text-[13px] text-blue-600">payments</span>
+                      <span>Allocate CA</span>
                     </button>
                   </div>
                 </div>
@@ -1409,6 +1412,163 @@ import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal
           </div>
         </div>
       </div>
+
+      <!-- ── MODAL: ALLOCATE CASH ADVANCE (CA) FROM SURPLUS ───────────────────── -->
+      <div *ngIf="showAllocateCAModal()" appModalTeleport class="fixed inset-0 z-[120] overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" (click)="closeAllocateCAModal()"></div>
+        <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-6">
+          <div (click)="$event.stopPropagation()" class="relative transform card max-w-lg w-full overflow-hidden shadow-2xl my-auto text-left animate-scale-in">
+            
+            <!-- Modal Header -->
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-blue-50/60">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shadow-2xs">
+                  <span class="material-symbols-outlined text-[20px]">payments</span>
+                </div>
+                <div>
+                  <h3 class="font-bold text-sm text-slate-900">Allocate Cash Advance (CA)</h3>
+                  <p class="text-[11px] text-slate-500">Record crew cash advance deductions from trip cash surplus</p>
+                </div>
+              </div>
+              <button (click)="closeAllocateCAModal()" class="text-slate-400 hover:text-slate-600 font-bold text-base p-1 cursor-pointer">✕</button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 space-y-4">
+              
+              <!-- Available Surplus Banner -->
+              <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between">
+                <div>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-800 font-mono">Available Trip Cash Surplus</span>
+                  <p class="text-xs text-emerald-600">Net unspent balance from trip allowance</p>
+                </div>
+                <span class="font-mono font-bold text-lg tabular-nums text-emerald-800">
+                  ₱{{ netCOHBalance() | number:'1.2-2' }}
+                </span>
+              </div>
+
+              <!-- Quick Presets -->
+              <div>
+                <label class="form-label text-[10px] uppercase text-slate-400 mb-1.5 block">Quick Presets</label>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button 
+                    type="button" 
+                    (click)="presetAllToDriver()"
+                    class="btn-secondary btn-xs rounded-lg cursor-pointer">
+                    All to Driver
+                  </button>
+                  <button 
+                    *ngIf="assignedHelperName()"
+                    type="button" 
+                    (click)="presetAllToHelper()"
+                    class="btn-secondary btn-xs rounded-lg cursor-pointer">
+                    All to Helper
+                  </button>
+                  <button 
+                    *ngIf="assignedHelperName()"
+                    type="button" 
+                    (click)="presetSplitEvenly()"
+                    class="btn-secondary btn-xs rounded-lg cursor-pointer">
+                    50 / 50 Split
+                  </button>
+                  <button 
+                    type="button" 
+                    (click)="presetReset()"
+                    class="text-xs text-slate-500 hover:text-slate-700 underline px-1 py-0.5 cursor-pointer">
+                    Reset
+                  </button>
+                </div>
+              </div>
+
+              <!-- Allocation Inputs -->
+              <div class="space-y-3 pt-1">
+                
+                <!-- Driver CA Input -->
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <label class="form-label !mb-0 text-slate-900 font-bold text-xs flex items-center gap-1.5">
+                      <span class="badge badge-brand text-[9px] py-0 px-1.5">DRIVER</span>
+                      <span>{{ assignedDriverName() }}</span>
+                    </label>
+                    <button 
+                      type="button" 
+                      (click)="allocDriverAmount.set(Math.max(0, netCOHBalance() - (allocHelperAmount() || 0)))" 
+                      class="text-[10px] text-blue-600 hover:text-blue-800 font-semibold cursor-pointer">
+                      Max Remaining
+                    </button>
+                  </div>
+                  <app-currency-field
+                    [value]="allocDriverAmount()"
+                    (valueChange)="allocDriverAmount.set($event || 0)"
+                    placeholder="0.00"
+                    inputClass="text-right font-mono font-bold text-sm bg-white"
+                  />
+                </div>
+
+                <!-- Helper CA Input -->
+                <div *ngIf="assignedHelperName()" class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <label class="form-label !mb-0 text-slate-900 font-bold text-xs flex items-center gap-1.5">
+                      <span class="badge badge-success text-[9px] py-0 px-1.5">HELPER</span>
+                      <span>{{ assignedHelperName() }}</span>
+                    </label>
+                    <button 
+                      type="button" 
+                      (click)="allocHelperAmount.set(Math.max(0, netCOHBalance() - (allocDriverAmount() || 0)))" 
+                      class="text-[10px] text-blue-600 hover:text-blue-800 font-semibold cursor-pointer">
+                      Max Remaining
+                    </button>
+                  </div>
+                  <app-currency-field
+                    [value]="allocHelperAmount()"
+                    (valueChange)="allocHelperAmount.set($event || 0)"
+                    placeholder="0.00"
+                    inputClass="text-right font-mono font-bold text-sm bg-white"
+                  />
+                </div>
+
+              </div>
+
+              <!-- Real-Time Outcome Summary -->
+              <div class="p-3.5 rounded-xl border"
+                   [ngClass]="totalCAAllocated() > netCOHBalance() ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-slate-50 border-slate-200 text-slate-800'">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-medium text-slate-600">Total Cash Advance to Record:</span>
+                  <span class="font-mono font-bold tabular-nums">₱{{ totalCAAllocated() | number:'1.2-2' }}</span>
+                </div>
+                <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-200">
+                  <span class="font-bold text-slate-700">Remaining Sukli for Next Trip:</span>
+                  <span class="font-mono font-bold tabular-nums" [ngClass]="remainingSurplusAfterCA() >= 0 ? 'text-emerald-700' : 'text-rose-700'">
+                    ₱{{ remainingSurplusAfterCA() | number:'1.2-2' }}
+                  </span>
+                </div>
+
+                <p *ngIf="totalCAAllocated() > netCOHBalance()" class="text-[11px] text-rose-600 font-semibold mt-2 flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[13px]">error</span>
+                  <span>Total allocated CA exceeds available surplus of ₱{{ netCOHBalance() | number:'1.2-2' }}</span>
+                </p>
+              </div>
+
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              <button (click)="closeAllocateCAModal()" type="button" class="btn-secondary text-xs px-4 py-2 cursor-pointer">
+                Cancel
+              </button>
+              <button 
+                (click)="confirmAllocateCA()" 
+                type="button" 
+                [disabled]="!isCAAllocationValid()"
+                class="btn-primary text-xs px-5 py-2 cursor-pointer inline-flex items-center gap-1.5 shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed">
+                <span class="material-symbols-outlined text-[16px]">save</span>
+                <span>{{ isSavingCAAllocation() ? 'Saving Allocation...' : 'Save CA Allocation' }}</span>
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </div>
     </div>
   `
 })
@@ -1421,6 +1581,7 @@ export class TripDetailsComponent implements OnInit {
   fleetStore = inject(FleetStore);
   tmsService = inject(TmsService);
   reportExportService = inject(ReportExportService);
+  Math = Math;
 
   goBack() {
     if (window.history.length > 1) {
@@ -2279,6 +2440,8 @@ export class TripDetailsComponent implements OnInit {
       case 'FOOD_PER_DIEM': return 'Meals / Per Diem';
       case 'OTHER_INCIDENTAL': return 'Other Incidental';
       case 'SOP': return 'SOP';
+      case 'CASH_ADVANCE_DRIVER': return 'Cash Advance (Driver)';
+      case 'CASH_ADVANCE_HELPER': return 'Cash Advance (Helper)';
       default: return category;
     }
   }
@@ -2293,6 +2456,8 @@ export class TripDetailsComponent implements OnInit {
       case 'FOOD_PER_DIEM': return 'badge-brand';
       case 'OTHER_INCIDENTAL': return 'badge-neutral';
       case 'SOP': return 'badge-warning';
+      case 'CASH_ADVANCE_DRIVER': return 'badge-warning';
+      case 'CASH_ADVANCE_HELPER': return 'badge-warning';
       default: return 'badge-neutral';
     }
   }
@@ -2326,6 +2491,42 @@ export class TripDetailsComponent implements OnInit {
 
     if (shouldAutoTransition) {
       await this.tmsService.updateTripStatus(t.id, 'IN_TRANSIT');
+    }
+
+    // Auto-record to FleetStore crew cash advances if entry is Cash Advance
+    if (entryData.type === 'DEBIT' && Number(entryData.amount) > 0) {
+      const tripDate = t.deliveredDate || t.dispatchedDate || new Date().toISOString().split('T')[0];
+      const tloRef = String(t.tloNumber || t.tripNumber || '');
+
+      if (entryData.category === 'CASH_ADVANCE_DRIVER') {
+        const driverName = t.truck?.driver?.name || t.driverName;
+        if (driverName && driverName !== 'Unassigned' && driverName !== 'None') {
+          const driverMember = this.fleetStore.getCrewByName(driverName);
+          if (driverMember) {
+            await this.fleetStore.addCashAdvance(driverMember.id, {
+              amount: Number(entryData.amount),
+              date: tripDate,
+              reason: `Trip #${t.tripNumber || ''} (TLO #${tloRef}) Cash Advance from Trip Allowance`,
+              status: 'UNPAID',
+              deductedOnTripNumber: tloRef
+            });
+          }
+        }
+      } else if (entryData.category === 'CASH_ADVANCE_HELPER') {
+        const helperName = t.truck?.helper?.name || t.helperName;
+        if (helperName && helperName !== 'Unassigned' && helperName !== 'None') {
+          const helperMember = this.fleetStore.getCrewByName(helperName);
+          if (helperMember) {
+            await this.fleetStore.addCashAdvance(helperMember.id, {
+              amount: Number(entryData.amount),
+              date: tripDate,
+              reason: `Trip #${t.tripNumber || ''} (TLO #${tloRef}) Cash Advance from Trip Allowance`,
+              status: 'UNPAID',
+              deductedOnTripNumber: tloRef
+            });
+          }
+        }
+      }
     }
 
     this.tmsService.addCOHEntry(t.id, entryData);
@@ -2411,29 +2612,172 @@ export class TripDetailsComponent implements OnInit {
     }
   }
 
-  async convertUnspentToCashAdvance() {
-    const unspent = this.netCOHBalance();
-    if (unspent <= 0) {
-      alert('There is no unspent cash surplus available to convert.');
-      return;
-    }
-    const t = this.trip();
-    if (!t) return;
+  // ── Allocate Cash Advance (CA) from Trip Surplus ────────────────────────
+  showAllocateCAModal = signal<boolean>(false);
+  isSavingCAAllocation = signal<boolean>(false);
+  allocDriverAmount = signal<number>(0);
+  allocHelperAmount = signal<number>(0);
 
-    const formattedAmount = unspent.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    if (confirm(`Convert unspent trip cash of ₱${formattedAmount} to Driver Cash Advance (Payroll Deduction)?`)) {
-      const entry: COHEntry = {
-        id: `coh-ca-conv-${Date.now()}`,
-        tripId: t.id,
-        category: 'OTHER_INCIDENTAL',
-        amount: unspent,
-        type: 'DEBIT',
-        description: `Unspent trip cash converted to Driver Cash Advance payroll deduction`,
-        timestamp: new Date().toISOString(),
-        proofStatus: 'APPROVED'
-      };
-      await this.onCOHEntryAdded(entry);
-      alert(`Successfully converted ₱${formattedAmount} unspent cash surplus to Driver Cash Advance!`);
+  assignedDriverName = computed(() => this.trip()?.truck?.driver?.name || this.trip()?.driverName || 'Driver');
+  assignedHelperName = computed(() => {
+    const h = this.trip()?.truck?.helper?.name || this.trip()?.helperName;
+    return (h && h !== 'Unassigned' && h !== 'None') ? h : null;
+  });
+
+  totalCAAllocated = computed(() => (Number(this.allocDriverAmount()) || 0) + (Number(this.allocHelperAmount()) || 0));
+  remainingSurplusAfterCA = computed(() => Math.round((this.netCOHBalance() - this.totalCAAllocated()) * 100) / 100);
+
+  isCAAllocationValid = computed(() => {
+    const total = this.totalCAAllocated();
+    const surplus = this.netCOHBalance();
+    return total > 0 && total <= surplus && !this.isSavingCAAllocation();
+  });
+
+  openAllocateCAModal() {
+    this.allocDriverAmount.set(0);
+    this.allocHelperAmount.set(0);
+    this.showAllocateCAModal.set(true);
+  }
+
+  closeAllocateCAModal() {
+    this.showAllocateCAModal.set(false);
+    this.allocDriverAmount.set(0);
+    this.allocHelperAmount.set(0);
+  }
+
+  presetAllToDriver() {
+    this.allocDriverAmount.set(this.netCOHBalance());
+    this.allocHelperAmount.set(0);
+  }
+
+  presetAllToHelper() {
+    this.allocHelperAmount.set(this.netCOHBalance());
+    this.allocDriverAmount.set(0);
+  }
+
+  presetSplitEvenly() {
+    const total = this.netCOHBalance();
+    const half = Math.floor((total / 2) * 100) / 100;
+    this.allocDriverAmount.set(half);
+    this.allocHelperAmount.set(Math.round((total - half) * 100) / 100);
+  }
+
+  presetReset() {
+    this.allocDriverAmount.set(0);
+    this.allocHelperAmount.set(0);
+  }
+
+  async confirmAllocateCA() {
+    const t = this.trip();
+    if (!t || !this.isCAAllocationValid()) return;
+
+    this.isSavingCAAllocation.set(true);
+    try {
+      const driverAmt = Number(this.allocDriverAmount()) || 0;
+      const helperAmt = Number(this.allocHelperAmount()) || 0;
+      const driverName = this.assignedDriverName();
+      const helperName = this.assignedHelperName();
+      const tripDate = t.deliveredDate || t.dispatchedDate || new Date().toISOString().split('T')[0];
+      const tloRef = String(t.tloNumber || t.tripNumber || '');
+
+      const newEntries: COHEntry[] = [];
+
+      // 1. Driver Cash Advance
+      if (driverAmt > 0) {
+        const driverEntry: COHEntry = {
+          id: `coh-ca-drv-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          tripId: t.id,
+          category: 'CASH_ADVANCE_DRIVER',
+          amount: driverAmt,
+          type: 'DEBIT',
+          description: `Cash Advance (CA) - Driver: ${driverName}`,
+          timestamp: new Date().toISOString(),
+          proofStatus: 'APPROVED'
+        };
+        newEntries.push(driverEntry);
+
+        // Record in FleetStore crew cash advances
+        const driverMember = this.fleetStore.getCrewByName(driverName);
+        if (driverMember) {
+          await this.fleetStore.addCashAdvance(driverMember.id, {
+            amount: driverAmt,
+            date: tripDate,
+            reason: `Trip #${t.tripNumber || ''} (TLO #${tloRef}) Cash Advance from Trip Allowance`,
+            status: 'UNPAID',
+            deductedOnTripNumber: tloRef
+          });
+        }
+      }
+
+      // 2. Helper Cash Advance
+      if (helperAmt > 0 && helperName) {
+        const helperEntry: COHEntry = {
+          id: `coh-ca-hlp-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          tripId: t.id,
+          category: 'CASH_ADVANCE_HELPER',
+          amount: helperAmt,
+          type: 'DEBIT',
+          description: `Cash Advance (CA) - Helper: ${helperName}`,
+          timestamp: new Date().toISOString(),
+          proofStatus: 'APPROVED'
+        };
+        newEntries.push(helperEntry);
+
+        // Record in FleetStore crew cash advances
+        const helperMember = this.fleetStore.getCrewByName(helperName);
+        if (helperMember) {
+          await this.fleetStore.addCashAdvance(helperMember.id, {
+            amount: helperAmt,
+            date: tripDate,
+            reason: `Trip #${t.tripNumber || ''} (TLO #${tloRef}) Cash Advance from Trip Allowance`,
+            status: 'UNPAID',
+            deductedOnTripNumber: tloRef
+          });
+        }
+      }
+
+      // 3. Update Trip in DispatchStore
+      const currentEntries = this.cohList();
+      const updatedEntries = [...currentEntries, ...newEntries];
+      const totalDebits = updatedEntries
+        .filter(e => e.type === 'DEBIT')
+        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+      const endingSurplus = Math.round((this.netCOHBalance() - (driverAmt + helperAmt)) * 100) / 100;
+      const endingCOHType: 'OVERAGE' | 'SHORTAGE' | 'BALANCED' = endingSurplus > 0 ? 'OVERAGE' : (endingSurplus < 0 ? 'SHORTAGE' : 'BALANCED');
+
+      await this.dispatchStore.updateTrip(t.id, {
+        cohEntries: updatedEntries,
+        cashLedger: {
+          previousCarryover: t.cashLedger?.previousCarryover || t.previousCarryover || { amount: 0, type: 'BALANCED', fromTloNumber: '' },
+          entries: updatedEntries
+        },
+        cost: totalDebits,
+        endingCOHBalance: endingSurplus,
+        endingCOHType: endingCOHType
+      });
+
+      // 4. Update Driver's running COH balance in FleetStore
+      if (driverName && driverName !== 'Unassigned' && driverName !== 'None') {
+        await this.fleetStore.updateDriverCOHBalance(
+          driverName,
+          endingSurplus,
+          endingCOHType,
+          t.id,
+          String(t.tloNumber).trim()
+        );
+      }
+
+      this.closeAllocateCAModal();
+    } catch (err) {
+      console.error('Failed to allocate cash advance:', err);
+    } finally {
+      this.isSavingCAAllocation.set(false);
     }
+  }
+
+  // Alias for backward compatibility
+  async convertUnspentToCashAdvance() {
+    this.openAllocateCAModal();
   }
 }

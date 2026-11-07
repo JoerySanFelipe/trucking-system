@@ -10,7 +10,7 @@ export type RouteTag = 'FRONTLOAD' | 'BACKLOAD';
 
 export type CADeductionPreference = 'NEXT_TRIP_ALLOWANCE' | 'MONTHLY_PAYROLL';
 
-export type CostCategory = 'DIESEL' | 'TOLL_FEES' | 'FOOD_PER_DIEM' | 'TRUCK_REPAIR' | 'OTHER_EXPENSE' | 'SOP';
+export type CostCategory = 'DIESEL' | 'TOLL_FEES' | 'FOOD_PER_DIEM' | 'TRUCK_REPAIR' | 'OTHER_EXPENSE' | 'SOP' | 'CASH_ADVANCE_DRIVER' | 'CASH_ADVANCE_HELPER';
 
 export interface TripCostItem {
   id: string;              // Format: ID_Date e.g. "cst01_01-22-2026"
@@ -169,7 +169,9 @@ export type COHCategory =
   | 'EMERGENCY_REPAIR' 
   | 'OTHER_INCIDENTAL'
   | 'FUEL_TOLL_ADVANCE'
-  | 'SOP';
+  | 'SOP'
+  | 'CASH_ADVANCE_DRIVER'
+  | 'CASH_ADVANCE_HELPER';
 
 export interface COHEntry {
   id: string;

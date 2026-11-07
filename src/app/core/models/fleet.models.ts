@@ -42,7 +42,7 @@ export type FleetAsset = Truck;
 export type CrewRole = 'Driver' | 'Helper';
 export type CrewType = 'Regular' | 'On-call';
 export type CrewStatus = 'Active' | 'In Transit' | 'On Leave' | 'Inactive';
-export type CashAdvanceStatus = 'UNPAID' | 'DEDUCTED' | 'PAID';
+export type CashAdvanceStatus = 'UNPAID' | 'PENDING' | 'DEDUCTED' | 'PAID';
 export type SalaryPaymentStatus = 'PENDING' | 'PAID' | 'CANCELLED';
 
 export interface CashAdvanceRecord {
