@@ -2278,6 +2278,7 @@ export class TripDetailsComponent implements OnInit {
       case 'FUEL_TOLL_ADVANCE': return 'Fuel & Toll';
       case 'FOOD_PER_DIEM': return 'Meals / Per Diem';
       case 'OTHER_INCIDENTAL': return 'Other Incidental';
+      case 'SOP': return 'SOP';
       default: return category;
     }
   }
@@ -2291,6 +2292,7 @@ export class TripDetailsComponent implements OnInit {
       case 'FUEL_TOLL_ADVANCE': return 'badge-warning';
       case 'FOOD_PER_DIEM': return 'badge-brand';
       case 'OTHER_INCIDENTAL': return 'badge-neutral';
+      case 'SOP': return 'badge-warning';
       default: return 'badge-neutral';
     }
   }

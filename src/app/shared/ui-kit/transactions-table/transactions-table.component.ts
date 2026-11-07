@@ -309,6 +309,7 @@ import { ModalTeleportDirective } from '../../directives/modal-teleport.directiv
                   <option value="TOLL_FEES" class="text-slate-800 font-medium">Toll</option>
                   <option value="FOOD_PER_DIEM" class="text-slate-800 font-medium">Meals / Foods</option>
                   <option value="TRUCK_REPAIR" class="text-slate-800 font-medium">Maintenance</option>
+                  <option value="SOP" class="text-slate-800 font-medium">SOP</option>
                 </ng-container>
 
                 <!-- Credit Categories -->
