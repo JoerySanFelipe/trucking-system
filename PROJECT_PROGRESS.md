@@ -60,6 +60,24 @@
 
 ## 📝 Change Log & Activity History
 
+### [2026-11-08] ✏️ TRIP EDIT WORKFLOW: ELIMINATED REQUIRED CONSTRAINTS & PHANTOM DEFAULTS
+
+**Scope**: In `src/app/features/trips/edit-trip.component.ts` and `src/app/core/application/stores/dispatch.store.ts`:
+- **Removed All Required Constraints on Edit Trip**:
+  - Removed `<span class="text-rose-500">*</span>` asterisks from all 9 fields: Client, TLO #, Truck, Driver, Dispatch Date, Shipment Date, Rate Scheme, Truck Rate, Weight (Tons), and Dispatch Allowance.
+  - Removed HTML `required` attributes from all inputs and selects.
+  - Removed `[required]="true"` from `<app-combobox>` tags (Client, Origin, Destination).
+  - Unlocked the Save button by changing `[disabled]` from `!dispatchForm.valid || ...` to `!!tloError() || !!tonnageError() || !!dateError() || isSaving()`.
+  - Relaxed `validateTLO()`: Allows empty TLO during edit; only validates numerical digits and duplicate check if TLO is actually provided.
+  - Relaxed `validateTonnage()`: Allows empty tonnage during edit; only flags error if tonnage is negative (`w < 0`).
+  - Purged legacy `'General Client'` fallback to preserve pure user input (`client: this.clientName || ''`).
+  - Safe date parsing for `dispatchedAt` and `deliveredAt` prevents runtime exceptions when dates are empty.
+- **DispatchStore Update Hardening**:
+  - In `DispatchStore.updateTrip()`, ensured `rate` and `tons` handle `undefined` properly to avoid injecting 0 when updating trips created without initial weight/rate.
+- **Compiler Proof**: Validated via `npx ng build --configuration=development` — **Exit Code 0** (44.15s clean build, 0 errors, 0 warnings).
+
+---
+
 ### [2026-10-05] 🛡️ SYSTEM-WIDE CODEBASE AUDIT & HARDENING (ZERO-REGRESSION QUALITY GATE)
 
 **Scope**: Executed an end-to-end multi-dimensional architectural audit across the entire codebase (`src/app/`):

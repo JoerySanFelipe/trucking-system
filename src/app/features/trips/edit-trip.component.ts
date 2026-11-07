@@ -60,7 +60,6 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
               <div class="md:col-span-6">
                 <app-combobox
                   label="Client"
-                  [required]="true"
                   placeholder="Type or select client name..."
                   [options]="clientOptions()"
                   [(value)]="clientName"
@@ -70,7 +69,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
               <!-- TLO # (6 Cols) -->
               <div class="md:col-span-6">
                 <label class="form-label">
-                  TLO # <span class="text-rose-500">*</span>
+                  TLO #
                 </label>
                 <input 
                   type="text" 
@@ -78,7 +77,6 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
                   name="tloNumber"
                   [(ngModel)]="tloNumber"
                   (input)="validateTLO()"
-                  required
                   placeholder="e.g. 904816"
                   class="form-input text-xs font-mono font-bold"
                   [class.is-error]="!!tloError()"
@@ -145,15 +143,14 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
             <!-- 1. Truck -->
             <div>
               <label class="form-label">
-                Truck <span class="text-rose-500">*</span>
+                Truck
               </label>
               <select 
                 name="plateNumber"
                 [ngModel]="selectedPlate()"
                 (ngModelChange)="onAssetSelect($event)"
-                required
                 class="form-input text-xs font-semibold cursor-pointer">
-                <option value="" disabled selected>Select Truck</option>
+                <option value="">Select Truck</option>
                 <option *ngFor="let asset of availableFleetAssets()" [value]="asset.plateNumber">
                   {{ asset.plateNumber }} ({{ asset.tonsCapacity || 30 }}T) {{ asset.truckType ? '• ' + asset.truckType : '' }}
                 </option>
@@ -163,7 +160,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
             <!-- 2. Driver -->
             <div>
               <label class="form-label">
-                Driver <span class="text-rose-500">*</span>
+                Driver
               </label>
               <input 
                 type="text" 
@@ -218,7 +215,6 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
               <!-- Searchable Origin Combobox -->
               <app-combobox
                 label="Origin"
-                [required]="true"
                 placeholder="Type or select origin..."
                 [options]="originOptions()"
                 [(value)]="origin"
@@ -227,7 +223,6 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
               <!-- Searchable Destination Combobox -->
               <app-combobox
                 label="Destination"
-                [required]="true"
                 placeholder="Type or select destination..."
                 [options]="destinationOptions()"
                 [(value)]="destination"
@@ -239,14 +234,13 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
               <!-- Dispatch Date -->
               <div>
                 <label class="form-label">
-                  Dispatch Date <span class="text-rose-500">*</span>
+                  Dispatch Date
                 </label>
                 <input 
                   type="date" 
                   name="dispatchDate"
                   [ngModel]="dispatchDate"
                   (ngModelChange)="onDispatchDateChange($event)"
-                  required
                   class="form-input text-xs font-semibold"
                 />
               </div>
@@ -254,7 +248,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
               <!-- Shipment Date -->
               <div>
                 <label class="form-label">
-                  Shipment Date <span class="text-rose-500">*</span>
+                  Shipment Date
                 </label>
                 <input 
                   type="date" 
@@ -262,7 +256,6 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
                   [ngModel]="deliveredDate"
                   (ngModelChange)="onDeliveredDateChange($event)"
                   [min]="dispatchDate"
-                  required
                   class="form-input text-xs font-semibold"
                   [class.is-error]="!!dateError()"
                 />
@@ -289,7 +282,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <!-- Rate Scheme -->
               <div>
-                <label class="form-label">Rate Scheme <span class="text-rose-500">*</span></label>
+                <label class="form-label">Rate Scheme</label>
                 <select 
                   name="rateType" 
                   [ngModel]="rateType()" 
@@ -302,7 +295,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
 
               <!-- Truck Rate -->
               <div>
-                <label class="form-label">Truck Rate <span class="text-rose-500">*</span></label>
+                <label class="form-label">Truck Rate</label>
                 <app-currency-field
                   [value]="truckRate()"
                   (valueChange)="truckRate.set($event)"
@@ -312,7 +305,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
 
               <!-- Weight (Tons) -->
               <div>
-                <label class="form-label">Weight (Tons) <span class="text-rose-500">*</span></label>
+                <label class="form-label">Weight (Tons)</label>
                 <input 
                   type="number" 
                   step="0.01"
@@ -320,7 +313,6 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
                   name="weight"
                   [ngModel]="weight()"
                   (ngModelChange)="onWeightChange($event)"
-                  required
                   placeholder="0.00"
                   class="form-input text-xs font-mono font-semibold"
                   [class.is-error]="!!tonnageError()"
@@ -411,7 +403,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
             <div class="card p-4 bg-blue-50/30 border border-blue-200/80 flex flex-col justify-between">
               <div class="flex items-center justify-between">
                 <label class="form-label !mb-0 text-blue-950">
-                  Dispatch Allowance <span class="text-rose-500">*</span>
+                  Dispatch Allowance
                 </label>
                 <span class="badge badge-brand text-[10px]">Cash Issued</span>
               </div>
@@ -579,7 +571,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
           <!-- Save Button -->
           <button
             type="submit"
-            [disabled]="!dispatchForm.valid || !!tloError() || !!tonnageError() || isSaving()"
+            [disabled]="!!tloError() || !!tonnageError() || !!dateError() || isSaving()"
             class="btn-primary btn-md gap-2 w-full sm:w-auto cursor-pointer inline-flex items-center justify-center">
             <span class="material-symbols-outlined text-[18px]">verified</span>
             <span>{{ isSaving() ? 'Saving Changes...' : 'Update Trip' }}</span>
@@ -906,7 +898,7 @@ export class EditTripComponent implements OnInit {
   validateTLO() {
     const tlo = this.tloNumber.trim();
     if (!tlo) {
-      this.tloError.set('TLO# is required');
+      this.tloError.set('');
       return;
     }
     if (!/^\d+$/.test(tlo)) {
@@ -926,11 +918,9 @@ export class EditTripComponent implements OnInit {
 
   validateTonnage() {
     const w = this.weight();
-    if (w === null || w === undefined || w <= 0) {
-      if (this.rateType() === 'PER_TON') {
-        this.tonnageError.set('Weight must be greater than 0 tons');
-        return;
-      }
+    if (w !== null && w !== undefined && w < 0) {
+      this.tonnageError.set('Weight cannot be negative');
+      return;
     }
     this.tonnageError.set('');
   }
@@ -939,7 +929,7 @@ export class EditTripComponent implements OnInit {
     this.validateTLO();
     this.validateTonnage();
     this.validateDates();
-    if (this.tloError() || this.tonnageError() || this.dateError() || !this.tloNumber.trim() || !this.tripId()) return;
+    if (this.tloError() || this.tonnageError() || this.dateError() || !this.tripId()) return;
 
     this.isSaving.set(true);
 
@@ -956,8 +946,8 @@ export class EditTripComponent implements OnInit {
       const plate = this.selectedPlate();
       const selectedAsset = this.fleetAssets().find(a => a.plateNumber === plate);
 
-      const formattedDispatchDate = formatAppDate(this.dispatchDate);
-      const formattedDeliveredDate = formatAppDate(this.deliveredDate);
+      const formattedDispatchDate = this.dispatchDate ? formatAppDate(this.dispatchDate) : '';
+      const formattedDeliveredDate = this.deliveredDate ? formatAppDate(this.deliveredDate) : '';
 
       const standardizedCostItems: TripCostItem[] = this.costItems();
 
@@ -996,17 +986,20 @@ export class EditTripComponent implements OnInit {
       const endingCOH = carryoverAmt + initialAdvance + additionalCredits - totalExpDebits;
       const endingCOHType: 'OVERAGE' | 'SHORTAGE' | 'BALANCED' = endingCOH > 0 ? 'OVERAGE' : (endingCOH < 0 ? 'SHORTAGE' : 'BALANCED');
 
-      const cleanTlo = Number(this.tloNumber.trim().replace(/\D/g, '')) || this.tloNumber.trim();
+      const cleanTlo = this.tloNumber.trim() ? (Number(this.tloNumber.trim().replace(/\D/g, '')) || this.tloNumber.trim()) : '';
       const cleanTripNum = this.tripNumber ? Number(String(this.tripNumber).replace(/\D/g, '')) : undefined;
 
       const currentTrip = this.dispatchStore.getTripById(this.tripId());
       const shouldAutoTransition = (currentTrip?.status === 'DISPATCHED' || !currentTrip?.status) && totalExpDebits > 0;
 
+      const hasPricing = (this.truckRate() !== null && this.truckRate() !== undefined) || (this.weight() !== null && this.weight() !== undefined) || (Number(this.rerouteFee()) || 0) > 0 || (this.extraFees() || 0) > 0;
+      const totalFreight = hasPricing ? freight : undefined;
+
       await this.dispatchStore.updateTrip(this.tripId(), {
         ...(shouldAutoTransition ? { status: 'IN_TRANSIT' } : {}),
         tloNumber: cleanTlo,
         ...(cleanTripNum ? { tripNumber: cleanTripNum } : {}),
-        client: this.clientName || 'General Client',
+        client: this.clientName || '',
         dispatchedDate: formattedDispatchDate,
         deliveredDate: formattedDeliveredDate,
         origin: this.origin().trim(),
@@ -1032,15 +1025,15 @@ export class EditTripComponent implements OnInit {
         driverName: hasValidDriver ? driverName : '',
         helperName: hasValidHelper ? helperName : '',
         rateType: this.rateType(),
-        baseRate: this.truckRate() || 0,
-        truckRate: this.truckRate() || 0,
-        tonnage: this.weight() || 0,
-        weightTons: this.weight() || 0,
+        baseRate: this.truckRate() !== null && this.truckRate() !== undefined ? Number(this.truckRate()) : undefined,
+        truckRate: this.truckRate() !== null && this.truckRate() !== undefined ? Number(this.truckRate()) : undefined,
+        tonnage: this.weight() !== null && this.weight() !== undefined ? Number(this.weight()) : undefined,
+        weightTons: this.weight() !== null && this.weight() !== undefined ? Number(this.weight()) : undefined,
         rerouteFeeApplied: (Number(this.rerouteFee()) || 0) > 0,
         rerouteFee: Number(this.rerouteFee()) || 0,
         extraFees: Number(this.extraFees()) || 0,
-        totalFreightCharge: freight,
-        freightRevenue: freight,
+        totalFreightCharge: totalFreight,
+        freightRevenue: totalFreight,
         cost: totalExp,
         costItems: standardizedCostItems,
         cohEntries: finalCOHEntries,
@@ -1049,8 +1042,8 @@ export class EditTripComponent implements OnInit {
         driverSalary: this.driverSalary() || 0,
         helperSalary: this.helperSalary() || 0,
         netIncome: netIncome,
-        dispatchedAt: new Date(this.dispatchDate).toISOString(),
-        deliveredAt: new Date(this.deliveredDate).toISOString()
+        dispatchedAt: this.dispatchDate ? new Date(this.dispatchDate).toISOString() : '',
+        deliveredAt: this.deliveredDate ? new Date(this.deliveredDate).toISOString() : ''
       });
 
       // Update driver's running Cash-on-Hand balance if needed

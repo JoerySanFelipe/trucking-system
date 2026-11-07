@@ -477,28 +477,33 @@ export class DispatchStore {
 
           // Recalculate freight if pricing fields changed
           if (updates.truckRate !== undefined || updates.weightTons !== undefined || updates.rateType !== undefined || updates.baseRate !== undefined || updates.tonnage !== undefined || updates.rerouteFee !== undefined || updates.rerouteFeeApplied !== undefined || updates.pricing !== undefined) {
-            const rate = Number(updates.pricing?.truckRate ?? updates.truckRate ?? updates.baseRate ?? merged.pricing?.truckRate ?? merged.truckRate ?? 0);
-            const tons = Number(updates.cargo?.tonnage ?? updates.weightTons ?? updates.tonnage ?? merged.cargo?.tonnage ?? merged.tonnage ?? 0);
+            const rawRate = updates.pricing?.truckRate ?? updates.truckRate ?? updates.baseRate ?? merged.pricing?.truckRate ?? merged.truckRate;
+            const rate = (rawRate !== undefined && rawRate !== null && !isNaN(Number(rawRate))) ? Number(rawRate) : undefined;
+
+            const rawTons = updates.cargo?.tonnage ?? updates.weightTons ?? updates.tonnage ?? merged.cargo?.tonnage ?? merged.tonnage;
+            const tons = (rawTons !== undefined && rawTons !== null && !isNaN(Number(rawTons))) ? Number(rawTons) : undefined;
+
             const rType = updates.pricing?.rateType ?? updates.rateType ?? merged.pricing?.rateType ?? merged.rateType ?? 'PER_TON';
             const rerouteAmount = updates.pricing?.rerouteFee !== undefined 
               ? Number(updates.pricing.rerouteFee) 
               : (updates.rerouteFee !== undefined ? Number(updates.rerouteFee) : (updates.rerouteFeeApplied ? 3600 : (merged.pricing?.rerouteFee ?? (merged.rerouteFeeApplied ? 3600 : 0))));
             const extra = Number(updates.pricing?.extraFees ?? updates.extraFees ?? merged.pricing?.extraFees ?? merged.extraFees ?? 0);
 
-            const freight = FinanceCalculator.calculateFreight(
+            const hasAnyPricing = rate !== undefined || tons !== undefined || rerouteAmount > 0 || extra > 0;
+            const freight = hasAnyPricing ? FinanceCalculator.calculateFreight(
               rType,
-              rate,
-              tons,
+              rate || 0,
+              tons || 0,
               false,
               rerouteAmount + extra
-            );
+            ) : undefined;
 
             merged.pricing = {
               rateType: rType,
-              truckRate: rate,
+              ...(rate !== undefined ? { truckRate: rate } : {}),
               rerouteFee: rerouteAmount,
               extraFees: extra,
-              grossFreight: freight
+              ...(freight !== undefined ? { grossFreight: freight } : {})
             };
             merged.truckRate = rate;
             merged.baseRate = rate;
