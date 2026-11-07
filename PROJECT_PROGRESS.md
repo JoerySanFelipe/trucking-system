@@ -5892,12 +5892,16 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
     - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
     - Database verification: All collections 0 remaining documents.
 
+### [2026-11-07] 🧹 COMPLETE DATABASE HARD RESET & CLEAN BASELINE
+- **Scope**: Executed complete wipe of all Cloud Firestore collections per user directive via `scripts/wipe-database.mjs`:
+  - Scanned collections: `dispatches`, `fleet`, `trucks`, `crew`, `billingBatches`, `payments`, `reconciliationSessions`, `reconciliationExceptions`, `reconciliationAdjustments`, `clientStatements`, `clientStatementLines`, `auditLogs`, `clients`.
+  - Deleted lingering documents: 2 trucks in `fleet`, 4 crew members in `crew`.
+  - Verified 100% blank baseline: All collections confirmed at **0 documents**.
+- **System Health**: Clean slate for fresh user workflows and testing.
+
 ---
 
 ## 🎯 Next Steps / Immediate Priorities
 
-1. **User Verification**:
-   - Verify Truck form modals in Fleet Directory (`/fleet`).
-   - Test fresh trip creation via Pre-Dispatch (`/pre-dispatch`) and Post-Dispatch (`/pre-dispatch/post-dispatch`).
-2. **Review Further Features**:
-   - Await user instructions for next feature or UI enhancement.
+1. **User Directives**:
+   - Proceed with user-defined tasks and new feature implementations on the pristine database baseline.
