@@ -22,7 +22,7 @@ export class StatusBadgeComponent {
   displayLabel = computed(() => {
     if (this.label()) return this.label();
     const s = this.status()?.toUpperCase().replace(/\s+/g, '_');
-    if (s === 'POD_SUBMITTED' || s === 'ARRIVED') return 'Arrived';
+    if (s === 'PENDING_LIQUIDATION' || s === 'POD_SUBMITTED' || s === 'ARRIVED') return 'Pending Liquidation';
     if (s === 'IN_TRANSIT') return 'In Transit';
     if (s === 'FOR_REVIEW') return 'For Review';
     if (s === 'DISPATCHED') return 'Dispatched';
@@ -70,7 +70,8 @@ export class StatusBadgeComponent {
       case 'IN_REVIEW':
         return 'bg-[#F1F4FF] text-[#3361FF] border-[#C2D1FF]';
 
-      // 🟠 Orange / Maintenance / On Leave / Review
+      // 🟠 Orange / Pending Liquidation / Maintenance / On Leave / Review
+      case 'PENDING_LIQUIDATION':
       case 'MAINTENANCE':
       case 'ON_LEAVE':
       case 'FOR_REVIEW':
@@ -107,7 +108,7 @@ export class StatusBadgeComponent {
     const v = this.variant();
     if (v === 'brand' || s === 'IN_TRANSIT' || s === 'IN_BILLING') return 'bg-[#3361FF]';
     if (v === 'success' || s === 'AVAILABLE' || s === 'ACTIVE' || s === 'ARRIVED' || s === 'POD_SUBMITTED' || s === 'PAID' || s === 'RESOLVED' || s === 'READY_TO_BILL') return 'bg-[#29CC6A]';
-    if (v === 'warning' || s === 'MAINTENANCE' || s === 'ON_LEAVE' || s === 'FOR_REVIEW' || s === 'UNDERPAID') return 'bg-[#D97706]';
+    if (v === 'warning' || s === 'PENDING_LIQUIDATION' || s === 'MAINTENANCE' || s === 'ON_LEAVE' || s === 'FOR_REVIEW' || s === 'UNDERPAID') return 'bg-[#D97706]';
     if (v === 'danger' || s === 'INACTIVE' || s === 'DISPUTED' || s === 'MISSING_IN_CLIENT') return 'bg-[#FC5555]';
     if (s === 'BILLED' || s === 'COMPLETED') return 'bg-slate-400';
     return 'bg-slate-400';

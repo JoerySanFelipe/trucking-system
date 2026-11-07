@@ -100,7 +100,7 @@ import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal
                   class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold transition-all flex items-center gap-1.5 backdrop-blur-xs cursor-pointer shadow-2xs border">
                   <span class="text-[10px] font-bold text-blue-200/90 uppercase tracking-wider">Status:</span>
                   <span [ngClass]="statusButtonTextClass()" class="font-bold">
-                    {{ trip()?.status === 'DISPATCHED' ? 'Dispatch' : trip()?.status === 'IN_TRANSIT' ? 'In Transit' : (trip()?.status === 'ARRIVED' || trip()?.status === 'POD_SUBMITTED') ? 'Arrived' : trip()?.status === 'FOR_REVIEW' ? 'For Review' : trip()?.status === 'COMPLETED' ? 'Completed' : (trip()?.status || 'Select') }}
+                    {{ trip()?.status === 'DISPATCHED' ? 'Dispatch' : trip()?.status === 'IN_TRANSIT' ? 'In Transit' : (trip()?.status === 'PENDING_LIQUIDATION' || trip()?.status === 'ARRIVED' || trip()?.status === 'POD_SUBMITTED') ? 'Pending Liquidation' : trip()?.status === 'FOR_REVIEW' ? 'For Review' : trip()?.status === 'COMPLETED' ? 'Completed' : (trip()?.status || 'Select') }}
                   </span>
                   <span [ngClass]="statusButtonTextClass()" class="material-symbols-outlined text-[14px] transition-transform duration-150" [class.rotate-180]="isStatusMenuOpen()">expand_more</span>
                 </button>
@@ -109,7 +109,7 @@ import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal
                 <div
                   *ngIf="isStatusMenuOpen()"
                   (click)="$event.stopPropagation()"
-                  class="absolute left-0 mt-1.5 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-scale-in">
+                  class="absolute left-0 mt-1.5 w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-scale-in">
                   
                   <button
                     (click)="selectStatus('DISPATCHED')"
@@ -128,19 +128,19 @@ import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal
                   </button>
 
                   <button
-                    (click)="selectStatus('ARRIVED')"
+                    (click)="selectStatus('PENDING_LIQUIDATION')"
                     type="button"
-                    class="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-teal-50 text-teal-600 transition-colors cursor-pointer flex items-center justify-between">
-                    <span>Arrived</span>
-                    <span *ngIf="trip()?.status === 'ARRIVED' || trip()?.status === 'POD_SUBMITTED'" class="text-teal-600 font-normal">●</span>
+                    class="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-amber-50 text-amber-600 transition-colors cursor-pointer flex items-center justify-between">
+                    <span>Pending Liquidation</span>
+                    <span *ngIf="trip()?.status === 'PENDING_LIQUIDATION' || trip()?.status === 'ARRIVED' || trip()?.status === 'POD_SUBMITTED'" class="text-amber-600 font-normal">●</span>
                   </button>
 
                   <button
                     (click)="selectStatus('FOR_REVIEW')"
                     type="button"
-                    class="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-amber-50 text-amber-600 transition-colors cursor-pointer flex items-center justify-between">
+                    class="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-rose-50 text-rose-600 transition-colors cursor-pointer flex items-center justify-between">
                     <span>For Review</span>
-                    <span *ngIf="trip()?.status === 'FOR_REVIEW'" class="text-amber-600 font-normal">●</span>
+                    <span *ngIf="trip()?.status === 'FOR_REVIEW'" class="text-rose-600 font-normal">●</span>
                   </button>
                 </div>
               </div>
@@ -206,11 +206,16 @@ import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal
                 </div>
               </div>
 
-              <!-- 3. Mark as Completed Button (Glassmorphic, Green on hover) -->
+              <!-- 3. Mark as Completed Button (Enabled ONLY when Pending Liquidation) -->
               <button
                 *ngIf="trip()?.status !== 'COMPLETED'"
+                [disabled]="trip()?.status !== 'PENDING_LIQUIDATION' && trip()?.status !== 'ARRIVED'"
                 (click)="markTripAsCompleted()"
-                class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-emerald-600 border border-white/20 hover:border-emerald-500 text-white text-xs font-semibold transition-all flex items-center gap-1.5 backdrop-blur-xs cursor-pointer shadow-2xs">
+                [title]="(trip()?.status === 'PENDING_LIQUIDATION' || trip()?.status === 'ARRIVED') ? 'Mark trip as completed and liquidated' : 'Disabled: Trip must be in Pending Liquidation status to complete'"
+                [ngClass]="(trip()?.status === 'PENDING_LIQUIDATION' || trip()?.status === 'ARRIVED')
+                  ? 'bg-white/10 hover:bg-emerald-600 border-white/20 hover:border-emerald-500 text-white cursor-pointer shadow-2xs'
+                  : 'bg-white/5 border-white/10 text-white/40 cursor-not-allowed opacity-50'"
+                class="px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all flex items-center gap-1.5 backdrop-blur-xs">
                 <span class="material-symbols-outlined text-[16px]">check_circle</span>
                 <span>Mark as Completed</span>
               </button>
@@ -1448,9 +1453,10 @@ export class TripDetailsComponent implements OnInit {
     switch (s) {
       case 'DISPATCHED': return 'border-slate-300/70 hover:border-slate-200';
       case 'IN_TRANSIT': return 'border-sky-400 hover:border-sky-300';
+      case 'PENDING_LIQUIDATION':
       case 'ARRIVED':
-      case 'POD_SUBMITTED': return 'border-teal-400 hover:border-teal-300';
-      case 'FOR_REVIEW': return 'border-amber-400 hover:border-amber-300';
+      case 'POD_SUBMITTED': return 'border-amber-400 hover:border-amber-300';
+      case 'FOR_REVIEW': return 'border-rose-400 hover:border-rose-300';
       case 'COMPLETED': return 'border-emerald-400 hover:border-emerald-300';
       default: return 'border-white/20 hover:border-white/40';
     }
@@ -1461,9 +1467,10 @@ export class TripDetailsComponent implements OnInit {
     switch (s) {
       case 'DISPATCHED': return 'text-slate-200';
       case 'IN_TRANSIT': return 'text-sky-300';
+      case 'PENDING_LIQUIDATION':
       case 'ARRIVED':
-      case 'POD_SUBMITTED': return 'text-teal-300';
-      case 'FOR_REVIEW': return 'text-amber-300';
+      case 'POD_SUBMITTED': return 'text-amber-300';
+      case 'FOR_REVIEW': return 'text-rose-300';
       case 'COMPLETED': return 'text-emerald-300';
       default: return 'text-white';
     }

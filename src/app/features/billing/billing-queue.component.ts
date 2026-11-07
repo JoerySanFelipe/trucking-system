@@ -192,10 +192,10 @@ export class BillingQueueComponent {
   draftClient = signal('');
   draftPeriod = signal('');
 
-  // Domain Computed: trips ready to bill not locked in an active batch
+  // Domain Computed: trips ready to bill (must be COMPLETED/liquidated and not locked in an active batch)
   eligibleBillingTrips = computed(() => {
     const activeIds = this.billingStore.activeBatchTripIds();
-    return this.dispatchStore.trips().filter(t => t.billingStatus === 'READY_TO_BILL' && !activeIds.has(t.id));
+    return this.dispatchStore.trips().filter(t => t.status === 'COMPLETED' && t.billingStatus === 'READY_TO_BILL' && !activeIds.has(t.id));
   });
 
   // Available Clients Dropdown

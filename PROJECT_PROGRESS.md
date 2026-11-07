@@ -60,6 +60,27 @@
 
 ## 📝 Change Log & Activity History
 
+### [2026-11-08] 🚛 OPERATIONAL LIFECYCLE: PENDING LIQUIDATION, FLEET AVAILABILITY SYNC & BILLING GATE
+
+**Scope**: In `src/app/core/models/trip.models.ts`, `src/app/core/application/stores/dispatch.store.ts`, `src/app/core/services/tms.service.ts`, `src/app/features/billing/billing-queue.component.ts`, `src/app/features/dashboard/dashboard.component.ts`, `src/app/features/trips/trip-details.component.ts`, `src/app/features/trips/trips.component.ts`, and `src/app/shared/ui-kit/status-badge/status-badge.component.ts`:
+- **Trip Status Architecture**:
+  - Added `PENDING_LIQUIDATION` to `TripStatus` enum, formalizing the operational state where goods are delivered and the truck is empty but driver/helper cash liquidation is pending.
+  - Positioned `FOR_REVIEW` as an audit/flagging state for records with anomalies needing staff inspection.
+- **Fleet Availability Synchronizer**:
+  - Implemented `syncFleetAvailabilityForTripStatus` in `DispatchStore`:
+    - When a trip transitions to `PENDING_LIQUIDATION` (or `COMPLETED`), the truck status is automatically updated to `'Available'` and the driver status to `'Active'` in `FleetStore`.
+    - This allows immediate selection and re-dispatch of trucks in Pre-Dispatch for new bookings even while previous trips await liquidation.
+    - When a trip is `DISPATCHED` or `IN_TRANSIT`, truck and driver are marked `'In Transit'`.
+- **"Mark as Completed" Operational Lock**:
+  - In `TripDetailsComponent`, restricted `Mark as Completed` button to be enabled **strictly when `trip.status === 'PENDING_LIQUIDATION'`**. In any other status, the button is disabled with assistive tooltip.
+- **Strict Billing Eligibility Gate (Liquidated Only)**:
+  - In `BillingQueueComponent.eligibleBillingTrips`, enforced that trips must have `status === 'COMPLETED'` in addition to `billingStatus === 'READY_TO_BILL'`. Uncompleted/unliquidated trips never enter the billing queue.
+- **UI & Badge Harmonization**:
+  - Updated `StatusBadgeComponent`, `TripsComponent` (Ongoing Trips toolbar, filter cards, and counters), and `DashboardComponent` to natively render `Pending Liquidation` with amber warning theme.
+- **Compiler Proof**: Validated via `npx ng build --configuration=development` — **Exit Code 0** (43.60s clean build, 0 errors, 0 warnings).
+
+---
+
 ### [2026-11-08] ✏️ TRIP EDIT WORKFLOW: ELIMINATED REQUIRED CONSTRAINTS & PHANTOM DEFAULTS
 
 **Scope**: In `src/app/features/trips/edit-trip.component.ts` and `src/app/core/application/stores/dispatch.store.ts`:

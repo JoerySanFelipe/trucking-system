@@ -65,13 +65,13 @@ import { ReportExportService } from '../../core/services/report-export.service';
         </app-filter-card>
 
         <app-filter-card 
-          label="Arrived" 
-          [value]="arrivedCount()" 
+          label="Pending Liquidation" 
+          [value]="pendingLiquidationCount()" 
           [total]="ongoingTrips().length"
           icon="fact_check"
-          theme="emerald"
-          [isActive]="selectedFilter() === 'ARRIVED'"
-          (selected)="selectedFilter.set('ARRIVED')">
+          theme="amber"
+          [isActive]="selectedFilter() === 'PENDING_LIQUIDATION'"
+          (selected)="selectedFilter.set('PENDING_LIQUIDATION')">
         </app-filter-card>
 
         <app-filter-card 
@@ -110,10 +110,10 @@ import { ReportExportService } from '../../core/services/report-export.service';
           </button>
           <button 
             type="button"
-            (click)="selectedFilter.set('ARRIVED')"
-            [ngClass]="selectedFilter() === 'ARRIVED' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'"
+            (click)="selectedFilter.set('PENDING_LIQUIDATION')"
+            [ngClass]="selectedFilter() === 'PENDING_LIQUIDATION' ? 'bg-amber-600 text-white shadow-xs' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'"
             class="btn-xs rounded-xl font-semibold transition-all cursor-pointer flex items-center justify-center whitespace-nowrap">
-            Arrived ({{ arrivedCount() }})
+            Pending Liquidation ({{ pendingLiquidationCount() }})
           </button>
           <button 
             type="button"
@@ -385,7 +385,7 @@ export class TripsComponent {
   statusFilters = [
     { label: 'All Ongoing', value: 'ALL' },
     { label: 'In Transit', value: 'IN_TRANSIT' },
-    { label: 'Arrived', value: 'ARRIVED' },
+    { label: 'Pending Liquidation', value: 'PENDING_LIQUIDATION' },
     { label: 'For Review', value: 'FOR_REVIEW' },
   ];
 
@@ -412,8 +412,8 @@ export class TripsComponent {
     return this.ongoingTrips().filter(t => t.status === 'IN_TRANSIT').length;
   });
 
-  arrivedCount = computed(() => {
-    return this.ongoingTrips().filter(t => t.status === 'ARRIVED' || (t.status as any) === 'POD_SUBMITTED').length;
+  pendingLiquidationCount = computed(() => {
+    return this.ongoingTrips().filter(t => t.status === 'PENDING_LIQUIDATION' || t.status === 'ARRIVED' || (t.status as any) === 'POD_SUBMITTED').length;
   });
 
   forReviewCount = computed(() => {
@@ -422,8 +422,8 @@ export class TripsComponent {
 
   getFilterCount(status: string): number {
     if (status === 'ALL') return this.ongoingTrips().length;
-    if (status === 'ARRIVED') {
-      return this.ongoingTrips().filter(t => t.status === 'ARRIVED' || (t.status as any) === 'POD_SUBMITTED').length;
+    if (status === 'PENDING_LIQUIDATION' || status === 'ARRIVED') {
+      return this.pendingLiquidationCount();
     }
     return this.ongoingTrips().filter(t => t.status === status).length;
   }
@@ -485,8 +485,8 @@ export class TripsComponent {
 
     const status = this.selectedFilter();
     if (status !== 'ALL') {
-      if (status === 'ARRIVED') {
-        list = list.filter(t => t.status === 'ARRIVED' || (t.status as any) === 'POD_SUBMITTED');
+      if (status === 'PENDING_LIQUIDATION' || status === 'ARRIVED') {
+        list = list.filter(t => t.status === 'PENDING_LIQUIDATION' || t.status === 'ARRIVED' || (t.status as any) === 'POD_SUBMITTED');
       } else {
         list = list.filter(t => t.status === status);
       }

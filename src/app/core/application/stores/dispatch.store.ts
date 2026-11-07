@@ -11,12 +11,14 @@ import {
 } from '../../models/tms.models';
 import { FirestoreAdapterService } from '../../infrastructure/firebase/firestore-adapter.service';
 import { FinanceCalculator } from '../../domain/rules/finance-calculator';
+import { FleetStore } from './fleet.store';
 
 @Injectable({
   providedIn: 'root'
 })
 export class DispatchStore {
   private firestore = inject(FirestoreAdapterService);
+  private fleetStore = inject(FleetStore);
 
   // Core State Signals (Initialized empty, populated directly from Cloud Firestore)
   readonly trips = signal<Trip[]>([]);
@@ -33,7 +35,7 @@ export class DispatchStore {
   );
 
   readonly podReviewTrips = computed(() => 
-    this.trips().filter(t => t.status === 'ARRIVED' || (t.status as any) === 'POD_SUBMITTED' || t.status === 'FOR_REVIEW')
+    this.trips().filter(t => t.status === 'PENDING_LIQUIDATION' || t.status === 'ARRIVED' || (t.status as any) === 'POD_SUBMITTED' || t.status === 'FOR_REVIEW')
   );
 
   readonly readyToBillTrips = computed(() => 
@@ -542,6 +544,9 @@ export class DispatchStore {
     if (updatedTripResult) {
       const firestoreDocument = this.serializeCleanTripForFirestore(updatedTripResult);
       await this.firestore.updateDocument('dispatches', tripId, firestoreDocument);
+      if (updates.status !== undefined) {
+        await this.syncFleetAvailabilityForTripStatus(tripId, updates.status);
+      }
     }
   }
 
@@ -692,16 +697,19 @@ export class DispatchStore {
 
   async updateTripStatus(tripId: string, status: TripStatus): Promise<void> {
     await this.updateTrip(tripId, { status });
+    await this.syncFleetAvailabilityForTripStatus(tripId, status);
   }
 
   async completeTrip(tripId: string): Promise<void> {
     const timestamp = new Date().toISOString();
     const updates: Partial<Trip> = {
       status: 'COMPLETED',
+      billingStatus: 'READY_TO_BILL',
       deliveredDate: timestamp.split('T')[0],
       deliveredAt: timestamp
     };
     await this.updateTrip(tripId, updates);
+    await this.syncFleetAvailabilityForTripStatus(tripId, 'COMPLETED');
   }
 
   async updateBillingStatus(tripId: string, billingStatus: BillingStatus): Promise<void> {
@@ -711,13 +719,14 @@ export class DispatchStore {
   async approvePOD(tripId: string, podImageUrl?: string | null): Promise<void> {
     const updates: Partial<Trip> = {
       podStatus: 'APPROVED',
-      status: 'ARRIVED',
+      status: 'PENDING_LIQUIDATION',
       billingStatus: 'READY_TO_BILL',
       deliveredDate: new Date().toISOString().split('T')[0],
       deliveredAt: new Date().toISOString(),
       ...(podImageUrl ? { podImageUrl } : {})
     };
     await this.updateTrip(tripId, updates);
+    await this.syncFleetAvailabilityForTripStatus(tripId, 'PENDING_LIQUIDATION');
   }
 
   async flagPOD(tripId: string, podFlagReason: string): Promise<void> {
@@ -726,6 +735,36 @@ export class DispatchStore {
       podFlagReason,
       status: 'FOR_REVIEW'
     });
+  }
+
+  private async syncFleetAvailabilityForTripStatus(tripId: string, status: TripStatus): Promise<void> {
+    const trip = this.getTripById(tripId);
+    if (!trip) return;
+    const plate = trip.truck?.plateNumber || trip.plateNumber;
+    const driverName = trip.truck?.driver?.name || trip.driverName;
+
+    // Rule 1: Once 'PENDING_LIQUIDATION' or 'COMPLETED', truck and driver become 'Available'
+    if (status === 'PENDING_LIQUIDATION' || status === 'COMPLETED' || status === 'ARRIVED') {
+      if (plate) {
+        await this.fleetStore.updateTruckStatus(plate, 'Available');
+      }
+      if (driverName && driverName !== 'Unassigned' && driverName !== 'None') {
+        const driverMember = this.fleetStore.getCrewByName(driverName);
+        if (driverMember) {
+          await this.fleetStore.updateCrewMember(driverMember.id, { status: 'Active' });
+        }
+      }
+    } else if (status === 'DISPATCHED' || status === 'IN_TRANSIT') {
+      if (plate) {
+        await this.fleetStore.updateTruckStatus(plate, 'In Transit');
+      }
+      if (driverName && driverName !== 'Unassigned' && driverName !== 'None') {
+        const driverMember = this.fleetStore.getCrewByName(driverName);
+        if (driverMember) {
+          await this.fleetStore.updateCrewMember(driverMember.id, { status: 'In Transit' });
+        }
+      }
+    }
   }
 
   async addCOHEntry(tripId: string, entry: COHEntry | Omit<COHEntry, 'id' | 'tripId'>): Promise<COHEntry> {
@@ -775,7 +814,7 @@ export class DispatchStore {
   }
 
   isTripOverdue(trip: Trip): boolean {
-    if (trip.status === 'ARRIVED' || (trip.status as any) === 'POD_SUBMITTED' || trip.status === 'FOR_REVIEW' || trip.status === 'COMPLETED' || trip.status === 'BILLED') return false;
+    if (trip.status === 'PENDING_LIQUIDATION' || trip.status === 'ARRIVED' || (trip.status as any) === 'POD_SUBMITTED' || trip.status === 'FOR_REVIEW' || trip.status === 'COMPLETED' || trip.status === 'BILLED') return false;
     const dateStr = trip.dispatchedDate || trip.dispatchedAt;
     if (!dateStr) return false;
     const dispatched = new Date(dateStr).getTime();
