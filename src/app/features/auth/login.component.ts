@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, HostListener, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, HostListener, OnInit, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
@@ -160,8 +160,20 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
 
       </div>
 
+      <!-- Quick PIN Helper for Fast Testing -->
+      <div class="mt-4 p-3 rounded-2xl bg-white border border-slate-200 text-[11px] text-slate-500 max-w-sm w-full text-center space-y-1 shadow-2xs">
+        <span class="font-bold text-slate-700 block uppercase tracking-wider text-[10px]">Default Seed PINs</span>
+        <div class="flex items-center justify-center gap-3 font-mono text-xs">
+          <span>Joemar: <strong class="text-brand-600">1234</strong></span>
+          <span class="text-slate-300">•</span>
+          <span>Rowel: <strong class="text-brand-600">2024</strong></span>
+          <span class="text-slate-300">•</span>
+          <span>Maria: <strong class="text-brand-600">5678</strong></span>
+        </div>
+      </div>
+
       <!-- Footer Info -->
-      <p class="text-center text-[11px] text-slate-400 font-medium mt-6">
+      <p class="text-center text-[11px] text-slate-400 font-medium mt-4">
         Authorized Porbido Trucking &amp; Hauling Staff Only • Role Protected Access
       </p>
 
@@ -264,6 +276,15 @@ export class LoginComponent implements OnInit {
   isSendingReset = signal<boolean>(false);
   resetSuccessLink = signal<string | null>(null);
   forgotError = signal<string>('');
+
+  constructor() {
+    effect(() => {
+      const users = this.authStore.users();
+      if (!this.selectedUser() && users.length > 0) {
+        this.selectedUser.set(this.authStore.currentUser() || users[0]);
+      }
+    });
+  }
 
   ngOnInit() {
     // Default select current user or first user

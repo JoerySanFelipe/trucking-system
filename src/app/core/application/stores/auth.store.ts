@@ -20,9 +20,9 @@ export class AuthStore {
   private router = inject(Router);
 
   // ── Reactive State Signals ──────────────────────────────────────────────────
-  readonly users = signal<UserAccount[]>([]);
-  readonly currentUserId = signal<string | null>(null);
-  readonly isLoading = signal<boolean>(true);
+  readonly users = signal<UserAccount[]>(DEFAULT_USERS);
+  readonly currentUserId = signal<string | null>(DEFAULT_USERS[0].id);
+  readonly isLoading = signal<boolean>(false);
 
   // Active user account object derived from currentUserId
   readonly currentUser = computed<UserAccount | null>(() => {
