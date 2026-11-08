@@ -60,6 +60,29 @@
 
 ## 📝 Change Log & Activity History
 
+### [2026-11-08] 🔐 4-DIGIT PIN AUTH HUB, RBAC PERMISSIONS GUARD & FOR REVIEW AUDIT WORKFLOW
+
+**Scope**: Across `src/app/core/models/user.models.ts`, `src/app/core/application/stores/auth.store.ts`, `src/app/core/guards/permission.guard.ts`, `src/app/shared/components/unauthorized-modal.component.ts`, `src/app/features/auth/login.component.ts`, `src/app/features/auth/reset-pin.component.ts`, `src/app/features/users/users.component.ts`, `src/app/features/trips/trip-details.component.ts`, `src/app/features/trips/trips.component.ts`, `src/app/app.routes.ts`, and `src/app/app.component.ts`:
+- **4-Digit PIN Security & Brute-Force Lockout Engine**:
+  - Implemented PIN-code authentication with tactile on-screen keypad and full physical keyboard support (`0-9`, `Backspace`, `Escape`).
+  - Brute-force defense: After 5 failed PIN attempts, enforces a 30-second lockout (+30s penalty increment per subsequent failed attempt).
+  - Anti-Refresh Invariant: Computes remaining lockout seconds against absolute wall-clock `lockoutUntil` timestamp stored in `localStorage`, guaranteeing timers survive browser refreshes and tab reloads.
+- **Forgot PIN & Email Reset Flow**:
+  - Clicking "Forgot PIN" prompts for registered email, verifies existence in Cloud Firestore, and generates a time-limited 15-minute secure token (`/reset-pin?token=...&userId=...`).
+  - Built dedicated `/reset-pin` page with new PIN entry, confirm PIN verification, auto-lockout clearing, and direct Firestore update.
+- **URL-Level Route Security Guard (`permissionGuard`) & Unauthorized Modal**:
+  - Protects all operational routes against direct URL manipulation.
+  - Intercepts unauthorized navigation attempts and triggers a viewport-teleported (`[appModalTeleport]`) Unauthorized Access Modal displaying the restricted module name and authorized module shortcuts.
+- **User Management & Module Access Matrix Console (`/users`)**:
+  - Built complete User Management interface for Owner/Administrator accounts.
+  - Supports adding, editing, and deleting users with Name, Email, Role presets (Owner, Dispatcher, Billing, Custom), 4-digit PIN, Active status toggle, and granular checkbox permissions matrix across all 15 system modules.
+- **"For Review" Mandatory Audit Reason Workflow**:
+  - In `TripDetailsComponent`, selecting `'FOR_REVIEW'` status requires a detailed explanation (`reviewReason`) detailing why the record is paused or what data points must be audited.
+  - Automatically tags the audit entry with `reviewedBy` (logged-in staff member), `reviewedAt` timestamp, and `isResolved: false`.
+  - Displays a high-visibility, attention-grabbing Review Banner on `/trip-overview/:id` detailing the discrepancy note, reviewer info, and a one-click "Mark as Resolved" modal.
+  - Shows warning badge with tooltip in the Ongoing Trips table so dispatchers immediately spot review reasons without opening each trip.
+- **Compiler Proof**: Validated via `npx ng build --configuration=development` — **Exit Code 0** (Build Succeeded with 0 errors).
+
 ### [2026-11-08] 🚛 OPERATIONAL LIFECYCLE: PENDING LIQUIDATION, FLEET AVAILABILITY SYNC & BILLING GATE
 
 **Scope**: In `src/app/core/models/trip.models.ts`, `src/app/core/application/stores/dispatch.store.ts`, `src/app/core/services/tms.service.ts`, `src/app/features/billing/billing-queue.component.ts`, `src/app/features/dashboard/dashboard.component.ts`, `src/app/features/trips/trip-details.component.ts`, `src/app/features/trips/trips.component.ts`, and `src/app/shared/ui-kit/status-badge/status-badge.component.ts`:
