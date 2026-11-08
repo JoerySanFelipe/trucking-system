@@ -120,3 +120,4 @@ export class UnauthorizedModalComponent {
     this.router.navigate(['/login']);
   }
 }
+
