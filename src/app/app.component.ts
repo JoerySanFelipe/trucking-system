@@ -148,7 +148,7 @@ import { AuthStore } from './core/application/stores/auth.store';
   `
 })
 export class AppComponent {
-  title = 'porbido-tms';
+  title = 'porbido-tms'; // v2.1-auth-ready
   router = inject(Router);
   authStore = inject(AuthStore);
 

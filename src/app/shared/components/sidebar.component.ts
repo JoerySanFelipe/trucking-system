@@ -291,6 +291,7 @@ interface NavItem {
     .nav-item.active svg { stroke: currentColor; }
   `]
 })
+// Force HMR Trigger: V2.1
 export class SidebarComponent {
   tmsService = inject(TmsService);
   authStore = inject(AuthStore);

@@ -31,6 +31,10 @@ export class AuthStore {
     return this.users().find(u => u.id === id) || null;
   });
 
+  readonly isOwner = computed<boolean>(() => {
+    return this.currentUser()?.role === 'OWNER';
+  });
+
   // Lockout State
   readonly failedAttempts = signal<number>(0);
   readonly isLockedOut = signal<boolean>(false);
@@ -326,10 +330,6 @@ export class AuthStore {
     this.saveLockoutState({ failedAttempts: 0, lockoutUntil: 0, penaltyMultiplier: 1 });
 
     return { success: true, message: 'PIN successfully updated! You can now log in.' };
-  }
-
-  isOwner(): boolean {
-    return this.currentUser()?.role === 'OWNER';
   }
 
   // ── 6. URL ROUTE PERMISSION CHECKING ENGINE (ANTI-TECHY GUARD) ───────────────
