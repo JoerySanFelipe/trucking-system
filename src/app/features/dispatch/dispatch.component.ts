@@ -561,10 +561,13 @@ export class DispatchComponent implements OnInit {
         podStatus: 'PENDING'
       });
 
-      // Update Truck and Driver live status in FleetStore
+      // Update Truck, Driver, and Helper live status in FleetStore
       await this.fleetStore.updateTruckStatus(this.selectedPlate(), 'In Transit');
       if (driverMember) {
         await this.fleetStore.updateCrewMember(driverMember.id, { status: 'In Transit' });
+      }
+      if (helperMember) {
+        await this.fleetStore.updateCrewMember(helperMember.id, { status: 'In Transit' });
       }
 
       // Sync to legacy TmsService signal if active

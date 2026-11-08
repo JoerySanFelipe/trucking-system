@@ -205,6 +205,7 @@ export class DispatchStore {
       });
       this.trips.set(normalized);
       this.isLoading.set(false);
+      this.reconcileActiveTripCrewStatuses();
     }, () => {
       this.isLoading.set(false);
     });
@@ -416,6 +417,12 @@ export class DispatchStore {
     // Firestore Sync (Saves strictly the 100% clean, organized entity schema!)
     const firestoreDocument = this.serializeCleanTripForFirestore(fullTrip);
     await this.firestore.saveDocument('dispatches', newId, firestoreDocument);
+
+    // Auto-sync live fleet availability for newly created trip status
+    if (fullTrip.status) {
+      await this.syncFleetAvailabilityForTripStatus(newId, fullTrip.status);
+    }
+
     return fullTrip;
   }
 
@@ -542,10 +549,15 @@ export class DispatchStore {
     );
 
     if (updatedTripResult) {
-      const firestoreDocument = this.serializeCleanTripForFirestore(updatedTripResult);
+      const finalTrip: Trip = updatedTripResult;
+      const firestoreDocument = this.serializeCleanTripForFirestore(finalTrip);
       await this.firestore.updateDocument('dispatches', tripId, firestoreDocument);
       if (updates.status !== undefined) {
         await this.syncFleetAvailabilityForTripStatus(tripId, updates.status);
+      } else if (updates.driverName !== undefined || updates.helperName !== undefined || updates.plateNumber !== undefined || updates.truck !== undefined) {
+        if (finalTrip.status) {
+          await this.syncFleetAvailabilityForTripStatus(tripId, finalTrip.status);
+        }
       }
     }
   }
@@ -742,8 +754,9 @@ export class DispatchStore {
     if (!trip) return;
     const plate = trip.truck?.plateNumber || trip.plateNumber;
     const driverName = trip.truck?.driver?.name || trip.driverName;
+    const helperName = trip.truck?.helper?.name || trip.helperName;
 
-    // Rule 1: Once 'PENDING_LIQUIDATION' or 'COMPLETED', truck and driver become 'Available'
+    // Rule 1: Once 'PENDING_LIQUIDATION', 'COMPLETED', or 'ARRIVED', truck becomes 'Available' and crew becomes 'Active'
     if (status === 'PENDING_LIQUIDATION' || status === 'COMPLETED' || status === 'ARRIVED') {
       if (plate) {
         await this.fleetStore.updateTruckStatus(plate, 'Available');
@@ -754,6 +767,12 @@ export class DispatchStore {
           await this.fleetStore.updateCrewMember(driverMember.id, { status: 'Active' });
         }
       }
+      if (helperName && helperName !== 'Unassigned' && helperName !== 'None') {
+        const helperMember = this.fleetStore.getCrewByName(helperName);
+        if (helperMember) {
+          await this.fleetStore.updateCrewMember(helperMember.id, { status: 'Active' });
+        }
+      }
     } else if (status === 'DISPATCHED' || status === 'IN_TRANSIT') {
       if (plate) {
         await this.fleetStore.updateTruckStatus(plate, 'In Transit');
@@ -762,6 +781,40 @@ export class DispatchStore {
         const driverMember = this.fleetStore.getCrewByName(driverName);
         if (driverMember) {
           await this.fleetStore.updateCrewMember(driverMember.id, { status: 'In Transit' });
+        }
+      }
+      if (helperName && helperName !== 'Unassigned' && helperName !== 'None') {
+        const helperMember = this.fleetStore.getCrewByName(helperName);
+        if (helperMember) {
+          await this.fleetStore.updateCrewMember(helperMember.id, { status: 'In Transit' });
+        }
+      }
+    }
+  }
+
+  async reconcileActiveTripCrewStatuses(): Promise<void> {
+    const activeTrips = this.trips().filter(t => t.status === 'DISPATCHED' || t.status === 'IN_TRANSIT');
+    for (const t of activeTrips) {
+      const plate = t.truck?.plateNumber || t.plateNumber;
+      const dName = t.truck?.driver?.name || t.driverName;
+      const hName = t.truck?.helper?.name || t.helperName;
+
+      if (plate) {
+        const truck = this.fleetStore.getAssetByPlate(plate);
+        if (truck && truck.status !== 'In Transit') {
+          await this.fleetStore.updateTruckStatus(plate, 'In Transit');
+        }
+      }
+      if (dName && dName !== 'Unassigned' && dName !== 'None') {
+        const dMember = this.fleetStore.getCrewByName(dName);
+        if (dMember && dMember.status !== 'In Transit') {
+          await this.fleetStore.updateCrewMember(dMember.id, { status: 'In Transit' });
+        }
+      }
+      if (hName && hName !== 'Unassigned' && hName !== 'None') {
+        const hMember = this.fleetStore.getCrewByName(hName);
+        if (hMember && hMember.status !== 'In Transit') {
+          await this.fleetStore.updateCrewMember(hMember.id, { status: 'In Transit' });
         }
       }
     }
@@ -809,6 +862,10 @@ export class DispatchStore {
   }
 
   async deleteTrip(tripId: string): Promise<void> {
+    const trip = this.getTripById(tripId);
+    if (trip && (trip.status === 'DISPATCHED' || trip.status === 'IN_TRANSIT')) {
+      await this.syncFleetAvailabilityForTripStatus(tripId, 'COMPLETED');
+    }
     this.trips.update(list => list.filter(t => t.id !== tripId));
     await this.firestore.deleteDocument('dispatches', tripId);
   }
