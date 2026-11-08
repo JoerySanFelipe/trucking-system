@@ -3,6 +3,7 @@ import { FirebaseService } from '../../services/firebase.service';
 import { 
   collection, 
   doc, 
+  getDoc,
   setDoc, 
   updateDoc, 
   deleteDoc, 
@@ -61,6 +62,23 @@ export class FirestoreAdapterService {
     } catch (err: any) {
       console.warn(`[FirestoreAdapter] Failed to fetch '${collectionName}':`, err.message);
       return [];
+    }
+  }
+
+  /**
+   * Fetches a single document by ID once
+   */
+  async getDocument<T extends DocumentData>(collectionName: string, docId: string): Promise<T | null> {
+    try {
+      const docRef = doc(this.db, collectionName, docId);
+      const snap = await getDoc(docRef);
+      if (snap.exists()) {
+        return { ...snap.data(), id: snap.id } as unknown as T;
+      }
+      return null;
+    } catch (err: any) {
+      console.warn(`[FirestoreAdapter] Failed to fetch doc '${collectionName}/${docId}':`, err.message);
+      return null;
     }
   }
 

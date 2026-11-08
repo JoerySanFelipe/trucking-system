@@ -350,6 +350,11 @@ import { ReportExportService } from '../../core/services/report-export.service';
                 <td class="text-left whitespace-nowrap min-w-[100px]">
                   <div class="flex flex-col items-start gap-1">
                     <app-status-badge [status]="trip.status"></app-status-badge>
+                    <span *ngIf="trip.status === 'FOR_REVIEW' && trip.reviewReason"
+                          [title]="trip.reviewReason"
+                          class="text-[10px] text-rose-600 font-semibold max-w-[140px] truncate block">
+                      ⚠ {{ trip.reviewReason }}
+                    </span>
                     <span *ngIf="isOverdue(trip)" class="badge badge-danger text-[9px] font-bold uppercase tracking-wider">
                       Priority (>48h)
                     </span>

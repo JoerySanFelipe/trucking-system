@@ -676,7 +676,12 @@ export class DispatchStore {
       },
 
       createdAt: t.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
+
+      ...(t.reviewReason !== undefined ? { reviewReason: t.reviewReason } : {}),
+      ...(t.reviewedBy !== undefined ? { reviewedBy: t.reviewedBy } : {}),
+      ...(t.reviewedAt !== undefined ? { reviewedAt: t.reviewedAt } : {}),
+      ...(t.isResolved !== undefined ? { isResolved: t.isResolved } : {})
     };
   }
 
@@ -707,8 +712,12 @@ export class DispatchStore {
     return newCost;
   }
 
-  async updateTripStatus(tripId: string, status: TripStatus): Promise<void> {
-    await this.updateTrip(tripId, { status });
+  async updateTripStatus(
+    tripId: string, 
+    status: TripStatus, 
+    metadata?: { reviewReason?: string; reviewedBy?: string; reviewedAt?: string; isResolved?: boolean }
+  ): Promise<void> {
+    await this.updateTrip(tripId, { status, ...(metadata || {}) });
     await this.syncFleetAvailabilityForTripStatus(tripId, status);
   }
 

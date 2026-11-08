@@ -7,6 +7,7 @@ import { TmsService } from '../../core/services/tms.service';
 import { ReportExportService } from '../../core/services/report-export.service';
 import { DispatchStore } from '../../core/application/stores/dispatch.store';
 import { FleetStore } from '../../core/application/stores/fleet.store';
+import { AuthStore } from '../../core/application/stores/auth.store';
 import { Trip, TripDispatch, TripStatus, COHEntry, COHCategory, DriverLastTripBalance, COHBalanceType, PODStatus } from '../../core/models/tms.models';
 import { FinanceCalculator } from '../../core/domain/rules/finance-calculator';
 import { AppDatePipe } from '../../core/utils/date-formatter';
@@ -358,6 +359,45 @@ import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/curre
             </div>
           </div>
 
+        </div>
+
+        <!-- ── AUDIT REVIEW CALLOUT BANNER ─────────────────────────────────── -->
+        <div *ngIf="trip()?.status === 'FOR_REVIEW'" class="card p-5 border-l-4 border-l-rose-500 bg-rose-50/40 border-rose-200/80 shadow-xs animate-fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div class="flex items-start gap-3.5">
+              <div class="w-10 h-10 rounded-xl bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center flex-shrink-0 shadow-2xs">
+                <span class="material-symbols-outlined text-[24px]">rate_review</span>
+              </div>
+              <div class="space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-bold uppercase tracking-wider text-rose-900">Trip Flagged For Review</span>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 uppercase">Action Required</span>
+                </div>
+                <p class="text-sm font-semibold text-slate-900 leading-relaxed whitespace-pre-wrap">
+                  {{ trip()?.reviewReason || 'Discrepancy detected in trip record. Please audit before finalizing liquidation.' }}
+                </p>
+                <div class="flex items-center gap-4 text-xs text-slate-500 pt-1 flex-wrap">
+                  <span *ngIf="trip()?.reviewedBy" class="flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[15px] text-slate-400">person</span>
+                    <span>Flagged by: <strong class="text-slate-700">{{ trip()?.reviewedBy }}</strong></span>
+                  </span>
+                  <span *ngIf="trip()?.reviewedAt" class="flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[15px] text-slate-400">schedule</span>
+                    <span>{{ trip()?.reviewedAt | appDate }}</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Resolve Action Button -->
+            <button
+              (click)="openResolveReviewModal()"
+              type="button"
+              class="btn-primary flex items-center gap-1.5 text-xs px-4 py-2 bg-rose-600 hover:bg-rose-700 border-rose-600 text-white font-semibold rounded-xl transition-all self-start sm:self-auto flex-shrink-0 shadow-xs">
+              <span class="material-symbols-outlined text-[16px]">task_alt</span>
+              <span>Mark as Resolved</span>
+            </button>
+          </div>
         </div>
 
         <!-- ── 2. TABBED NAVIGATION BAR ─────────────────────────────────────────── -->
@@ -1347,19 +1387,28 @@ import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/curre
         <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-6">
           <div (click)="$event.stopPropagation()" class="relative transform card max-w-md w-full overflow-hidden shadow-2xl my-auto text-left animate-scale-in">
             
-            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-blue-50/70">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between"
+                 [ngClass]="pendingNewStatus() === 'FOR_REVIEW' ? 'bg-rose-50/70 border-rose-100' : 'bg-blue-50/70'">
               <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shadow-2xs">
-                  <span class="material-symbols-outlined text-[20px]">published_with_changes</span>
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center shadow-2xs"
+                     [ngClass]="pendingNewStatus() === 'FOR_REVIEW' ? 'bg-rose-100 text-rose-600' : 'bg-blue-100 text-blue-600'">
+                  <span class="material-symbols-outlined text-[20px]">{{ pendingNewStatus() === 'FOR_REVIEW' ? 'rate_review' : 'published_with_changes' }}</span>
                 </div>
-                <h3 class="font-bold text-sm text-slate-900">Change Trip Status</h3>
+                <h3 class="font-bold text-sm text-slate-900">
+                  {{ pendingNewStatus() === 'FOR_REVIEW' ? 'Flag Trip For Review' : 'Change Trip Status' }}
+                </h3>
               </div>
               <button (click)="closeStatusChangeModal()" class="text-slate-400 hover:text-slate-600 font-bold text-base p-1 cursor-pointer">✕</button>
             </div>
 
-            <div class="p-6 space-y-3">
+            <div class="p-6 space-y-4">
               <p class="text-sm text-slate-700 leading-relaxed">
-                Are you sure you want to change the operational status of TLO <strong class="font-mono font-bold text-slate-900">#{{ trip()?.tloNumber || trip()?.tripNumber || '---' }}</strong>?
+                <span *ngIf="pendingNewStatus() === 'FOR_REVIEW'">
+                  Please specify why trip TLO <strong class="font-mono font-bold text-slate-900">#{{ trip()?.tloNumber || trip()?.tripNumber || '---' }}</strong> requires an audit review. This will alert all dispatchers and finance specialists.
+                </span>
+                <span *ngIf="pendingNewStatus() !== 'FOR_REVIEW'">
+                  Are you sure you want to change the operational status of TLO <strong class="font-mono font-bold text-slate-900">#{{ trip()?.tloNumber || trip()?.tripNumber || '---' }}</strong>?
+                </span>
               </p>
 
               <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
@@ -1370,7 +1419,29 @@ import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/curre
                 <span class="material-symbols-outlined text-slate-400 text-[18px]">arrow_forward</span>
                 <div class="space-y-0.5 text-right">
                   <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">New Status</span>
-                  <span class="badge badge-blue text-xs">{{ pendingNewStatus() || 'UNKNOWN' }}</span>
+                  <span class="badge text-xs" [ngClass]="pendingNewStatus() === 'FOR_REVIEW' ? 'badge-rose' : 'badge-blue'">{{ pendingNewStatus() || 'UNKNOWN' }}</span>
+                </div>
+              </div>
+
+              <!-- Message box for FOR_REVIEW -->
+              <div *ngIf="pendingNewStatus() === 'FOR_REVIEW'" class="space-y-2">
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Reason for Review / Items to Check <span class="text-rose-500">*</span>
+                </label>
+                <textarea
+                  [(ngModel)]="reviewReasonInput"
+                  rows="3"
+                  placeholder="e.g. Discrepancy between physical diesel receipt and logged amount; missing tonnage confirmation ticket; helper salary requires re-verification..."
+                  class="form-input w-full text-xs placeholder:text-slate-400 leading-relaxed"></textarea>
+
+                <div *ngIf="reviewReasonError()" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[16px]">error</span>
+                  <span>{{ reviewReasonError() }}</span>
+                </div>
+
+                <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+                  <span>Logged by: <strong class="text-slate-600">{{ authStore.currentUser()?.name || 'Administrator' }}</strong></span>
+                  <span class="text-rose-500 font-semibold">Required</span>
                 </div>
               </div>
             </div>
@@ -1379,9 +1450,62 @@ import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/curre
               <button (click)="closeStatusChangeModal()" type="button" class="btn-secondary text-xs px-4 py-2 cursor-pointer">
                 Cancel
               </button>
-              <button (click)="confirmStatusChange()" type="button" class="btn-primary text-xs px-5 py-2 cursor-pointer bg-blue-600 hover:bg-blue-700 border-blue-600 hover:border-blue-700 text-white font-semibold rounded-xl transition-colors flex items-center gap-1.5 shadow-2xs">
+              <button
+                (click)="confirmStatusChange()"
+                type="button"
+                [disabled]="pendingNewStatus() === 'FOR_REVIEW' && !reviewReasonInput.trim()"
+                [ngClass]="pendingNewStatus() === 'FOR_REVIEW' ? 'bg-rose-600 hover:bg-rose-700 border-rose-600 disabled:opacity-50' : 'bg-blue-600 hover:bg-blue-700 border-blue-600'"
+                class="btn-primary text-xs px-5 py-2 cursor-pointer text-white font-semibold rounded-xl transition-colors flex items-center gap-1.5 shadow-2xs">
+                <span class="material-symbols-outlined text-[16px]">{{ pendingNewStatus() === 'FOR_REVIEW' ? 'flag' : 'check' }}</span>
+                <span>{{ pendingNewStatus() === 'FOR_REVIEW' ? 'Flag For Review' : 'Yes, Update Status' }}</span>
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ── MODAL: RESOLVE AUDIT REVIEW ─────────────────────────────────── -->
+      <div *ngIf="showResolveModal()" appModalTeleport class="fixed inset-0 z-[120] overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" (click)="closeResolveReviewModal()"></div>
+        <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-6">
+          <div (click)="$event.stopPropagation()" class="relative transform card max-w-md w-full overflow-hidden shadow-2xl my-auto text-left animate-scale-in">
+            
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-emerald-50/70">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shadow-2xs">
+                  <span class="material-symbols-outlined text-[20px]">task_alt</span>
+                </div>
+                <h3 class="font-bold text-sm text-slate-900">Resolve Audit Review</h3>
+              </div>
+              <button (click)="closeResolveReviewModal()" class="text-slate-400 hover:text-slate-600 font-bold text-base p-1 cursor-pointer">✕</button>
+            </div>
+
+            <div class="p-6 space-y-4">
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Confirm that the flagged issues for TLO <strong class="font-mono font-bold text-slate-900">#{{ trip()?.tloNumber || trip()?.tripNumber || '---' }}</strong> have been examined and corrected.
+              </p>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Select New Operational Status
+                </label>
+                <select [(ngModel)]="resolveTargetStatus" class="form-input w-full text-sm">
+                  <option value="PENDING_LIQUIDATION">Pending Liquidation (Recommended)</option>
+                  <option value="IN_TRANSIT">In Transit</option>
+                  <option value="DISPATCHED">Dispatch</option>
+                  <option value="COMPLETED">Completed</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              <button (click)="closeResolveReviewModal()" type="button" class="btn-secondary text-xs px-4 py-2 cursor-pointer">
+                Cancel
+              </button>
+              <button (click)="confirmResolveReview()" type="button" class="btn-primary text-xs px-5 py-2 cursor-pointer bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white font-semibold rounded-xl transition-colors flex items-center gap-1.5 shadow-2xs">
                 <span class="material-symbols-outlined text-[16px]">check</span>
-                <span>Yes, Update Status</span>
+                <span>Confirm & Mark as Resolved</span>
               </button>
             </div>
 
@@ -1608,6 +1732,7 @@ export class TripDetailsComponent implements OnInit {
   fleetStore = inject(FleetStore);
   tmsService = inject(TmsService);
   reportExportService = inject(ReportExportService);
+  authStore = inject(AuthStore);
   Math = Math;
 
   goBack() {
@@ -1687,21 +1812,64 @@ export class TripDetailsComponent implements OnInit {
       this.openCompleteTripModal();
     } else {
       this.pendingNewStatus.set(status);
+      this.reviewReasonInput = '';
+      this.reviewReasonError.set('');
       this.showStatusChangeModal.set(true);
     }
   }
 
   confirmStatusChange() {
     const nextStatus = this.pendingNewStatus();
-    if (nextStatus) {
-      this.onStatusChange(nextStatus);
+    if (!nextStatus) return;
+
+    if (nextStatus === 'FOR_REVIEW') {
+      const reason = this.reviewReasonInput.trim();
+      if (!reason || reason.length < 5) {
+        this.reviewReasonError.set('Please provide a specific reason or items to inspect (minimum 5 characters).');
+        return;
+      }
+
+      const reviewer = this.authStore.currentUser()?.name || 'Administrator';
+      const now = new Date().toISOString();
+      this.onStatusChange('FOR_REVIEW', {
+        reviewReason: reason,
+        reviewedBy: reviewer,
+        reviewedAt: now,
+        isResolved: false
+      });
+      this.closeStatusChangeModal();
+      return;
     }
+
+    this.onStatusChange(nextStatus);
     this.closeStatusChangeModal();
   }
 
   closeStatusChangeModal() {
     this.showStatusChangeModal.set(false);
     this.pendingNewStatus.set(null);
+    this.reviewReasonInput = '';
+    this.reviewReasonError.set('');
+  }
+
+  openResolveReviewModal() {
+    this.resolveTargetStatus = 'PENDING_LIQUIDATION';
+    this.showResolveModal.set(true);
+  }
+
+  closeResolveReviewModal() {
+    this.showResolveModal.set(false);
+  }
+
+  confirmResolveReview() {
+    const target = this.resolveTargetStatus;
+    const t = this.trip();
+    if (t) {
+      this.onStatusChange(target, {
+        isResolved: true
+      });
+      this.closeResolveReviewModal();
+    }
   }
 
   openCompleteTripModal() {
@@ -1806,6 +1974,10 @@ export class TripDetailsComponent implements OnInit {
       this.closeStatusChangeModal();
       return;
     }
+    if (this.showResolveModal()) {
+      this.closeResolveReviewModal();
+      return;
+    }
     if (this.showCompleteTripModal()) {
       this.closeCompleteTripModal();
       return;
@@ -1837,6 +2009,10 @@ export class TripDetailsComponent implements OnInit {
   showPrevBalanceModal = signal<boolean>(false);
   showStatusChangeModal = signal<boolean>(false);
   pendingNewStatus = signal<TripStatus | null>(null);
+  reviewReasonInput = '';
+  reviewReasonError = signal<string>('');
+  showResolveModal = signal<boolean>(false);
+  resolveTargetStatus: TripStatus = 'PENDING_LIQUIDATION';
   showCompleteTripModal = signal<boolean>(false);
   
   // Unified Proof Modal state
@@ -2275,15 +2451,15 @@ export class TripDetailsComponent implements OnInit {
     return t ? this.tmsService.isTripOverdue(t) : false;
   }
 
-  onStatusChange(status: string) {
+  onStatusChange(status: string, metadata?: { reviewReason?: string; reviewedBy?: string; reviewedAt?: string; isResolved?: boolean }) {
     const t = this.trip();
     if (t) {
       if (status === 'COMPLETED') {
         this.dispatchStore.completeTrip(t.id);
         this.tmsService.updateTripStatus(t.id, 'COMPLETED');
       } else {
-        this.dispatchStore.updateTripStatus(t.id, status as TripStatus);
-        this.tmsService.updateTripStatus(t.id, status as TripStatus);
+        this.dispatchStore.updateTripStatus(t.id, status as TripStatus, metadata);
+        this.tmsService.updateTripStatus(t.id, status as TripStatus, metadata);
       }
     }
   }

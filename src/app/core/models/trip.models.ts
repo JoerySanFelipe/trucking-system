@@ -144,6 +144,10 @@ export interface Trip {
   billingSaNumber?: string;
   billingBatchId?: string;
   notes?: string;
+  reviewReason?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  isResolved?: boolean;
 }
 
 export type TripDispatch = Trip;

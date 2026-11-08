@@ -1,14 +1,25 @@
-import { Component } from '@angular/core';
+import { Component, inject, computed, signal, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterOutlet } from '@angular/router';
+import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
+import { filter } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SidebarComponent } from './shared/components/sidebar.component';
+import { UnauthorizedModalComponent } from './shared/components/unauthorized-modal.component';
+import { AuthStore } from './core/application/stores/auth.store';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, SidebarComponent],
+  imports: [CommonModule, RouterOutlet, SidebarComponent, UnauthorizedModalComponent],
   template: `
-    <div class="min-h-screen flex font-sans antialiased" style="background: #F8FAFC;">
+    <!-- ── Public / Auth Views (Login, Reset PIN) ─────────────── -->
+    <div *ngIf="isAuthRoute()" class="min-h-screen bg-slate-50 font-sans antialiased">
+      <router-outlet></router-outlet>
+      <app-unauthorized-modal></app-unauthorized-modal>
+    </div>
+
+    <!-- ── Main Application Shell ───────────────────────────── -->
+    <div *ngIf="!isAuthRoute()" class="min-h-screen flex font-sans antialiased" style="background: #F8FAFC;">
 
       <!-- ── Sidebar (fixed) ──────────────────────────────── -->
       <app-sidebar #sidebar></app-sidebar>
@@ -68,18 +79,59 @@ import { SidebarComponent } from './shared/components/sidebar.component';
               <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-white" style="background:#D97706;"></span>
             </button>
 
-            <!-- User Profile -->
-            <div class="flex items-center gap-2.5 border-l border-slate-100 pl-3 cursor-pointer">
-              <div class="w-8 h-8 rounded-xl flex items-center justify-center text-white font-bold text-xs shadow-sm"
-                   style="background: linear-gradient(135deg, #1E3A5F 0%, #2563EB 100%);">
-                JP
+            <!-- User Profile & Dropdown -->
+            <div class="relative">
+              <div
+                (click)="toggleUserDropdown($event)"
+                class="flex items-center gap-2.5 border-l border-slate-100 pl-3 cursor-pointer py-1 select-none hover:opacity-90">
+                <div class="w-8 h-8 rounded-xl flex items-center justify-center text-white font-bold text-xs shadow-sm bg-gradient-to-tr"
+                     [ngClass]="authStore.currentUser()?.avatarColor || 'from-blue-900 to-blue-600'">
+                  {{ userInitials() }}
+                </div>
+                <div class="hidden sm:block text-left">
+                  <p class="text-xs font-bold text-slate-800 leading-tight">
+                    {{ authStore.currentUser()?.name || 'Joemar Porbido' }}
+                  </p>
+                  <p class="text-[10px] text-slate-400 font-medium">
+                    {{ authStore.currentUser()?.roleLabel || 'Staff Portal' }}
+                  </p>
+                </div>
+                <span class="material-symbols-outlined text-slate-400 text-[18px]">expand_more</span>
               </div>
-              <div class="hidden sm:block text-left">
-                <p class="text-xs font-bold text-slate-800 leading-tight">Joemar Porbido</p>
-                <p class="text-[10px] text-slate-400 font-medium">Admin Portal</p>
+
+              <!-- Dropdown Menu -->
+              <div
+                *ngIf="isUserDropdownOpen()"
+                (click)="$event.stopPropagation()"
+                class="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-fade-in">
+                
+                <div class="px-3.5 py-2 border-b border-slate-100">
+                  <p class="text-xs font-bold text-slate-900 truncate">{{ authStore.currentUser()?.name }}</p>
+                  <p class="text-[10px] text-slate-400 font-mono truncate">{{ authStore.currentUser()?.email }}</p>
+                  <span class="inline-block mt-1 badge-brand text-[9px] py-0 px-1">
+                    {{ authStore.currentUser()?.roleLabel }}
+                  </span>
+                </div>
+
+                <div class="py-1">
+                  <button
+                    *ngIf="authStore.isOwner() || authStore.hasPermission('users')"
+                    (click)="goToUsers()"
+                    class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[16px] text-slate-400">manage_accounts</span>
+                    <span>User Management</span>
+                  </button>
+
+                  <button
+                    (click)="logout()"
+                    class="w-full text-left px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors">
+                    <span class="material-symbols-outlined text-[16px]">logout</span>
+                    <span>Switch User / Sign Out</span>
+                  </button>
+                </div>
               </div>
-              <div class="w-1.5 h-1.5 rounded-full" style="background:#22C55E;" title="Online"></div>
             </div>
+
           </div>
         </header>
 
@@ -89,9 +141,65 @@ import { SidebarComponent } from './shared/components/sidebar.component';
         </main>
 
       </div>
+
+      <!-- Global Unauthorized Interceptor Modal -->
+      <app-unauthorized-modal></app-unauthorized-modal>
     </div>
   `
 })
 export class AppComponent {
   title = 'porbido-tms';
+  router = inject(Router);
+  authStore = inject(AuthStore);
+
+  currentUrl = signal<string>(this.router.url);
+  isUserDropdownOpen = signal<boolean>(false);
+
+  isAuthRoute = computed(() => {
+    const url = this.currentUrl();
+    return url.startsWith('/login') || url.startsWith('/reset-pin');
+  });
+
+  userInitials = computed(() => {
+    const user = this.authStore.currentUser();
+    if (!user || !user.name) return 'JP';
+    const parts = user.name.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return parts[0].slice(0, 2).toUpperCase();
+  });
+
+  constructor() {
+    this.router.events
+      .pipe(
+        filter(event => event instanceof NavigationEnd),
+        takeUntilDestroyed()
+      )
+      .subscribe((event: any) => {
+        this.currentUrl.set(event.urlAfterRedirects || event.url);
+        this.isUserDropdownOpen.set(false);
+      });
+  }
+
+  toggleUserDropdown(event: Event) {
+    event.stopPropagation();
+    this.isUserDropdownOpen.update(v => !v);
+  }
+
+  goToUsers() {
+    this.isUserDropdownOpen.set(false);
+    this.router.navigate(['/users']);
+  }
+
+  logout() {
+    this.isUserDropdownOpen.set(false);
+    this.authStore.logout();
+    this.router.navigate(['/login']);
+  }
+
+  @HostListener('document:click')
+  onDocumentClick() {
+    this.isUserDropdownOpen.set(false);
+  }
 }

@@ -220,16 +220,16 @@ export class TmsService {
     this.pendingDriverSubmissions.update(list => list.filter(p => p.id !== id));
   }
 
-  async updateTripStatus(tripId: string, status: TripStatus) {
+  async updateTripStatus(tripId: string, status: TripStatus, metadata?: { reviewReason?: string; reviewedBy?: string; reviewedAt?: string; isResolved?: boolean }) {
     this.dispatches.update(list => 
-      list.map(t => t.id === tripId ? { ...t, status, updatedAt: new Date().toISOString() } : t)
+      list.map(t => t.id === tripId ? { ...t, status, ...(metadata || {}), updatedAt: new Date().toISOString() } : t)
     );
 
     this.logAuditAction('UPDATE', 'Trips Lifecycle Hub', `Updated trip status to ${status} for ${tripId}`);
 
     try {
       const docRef = doc(this.firebaseService.db, 'dispatches', tripId);
-      await updateDoc(docRef, { status, updatedAt: new Date().toISOString() });
+      await updateDoc(docRef, { status, ...(metadata || {}), updatedAt: new Date().toISOString() });
     } catch (e) {
       // Local fallback
     }

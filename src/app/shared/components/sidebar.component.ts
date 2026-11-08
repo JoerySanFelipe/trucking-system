@@ -1,7 +1,8 @@
-import { Component, signal, inject } from '@angular/core';
+import { Component, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { TmsService } from '../../core/services/tms.service';
+import { AuthStore } from '../../core/application/stores/auth.store';
 
 interface NavGroup {
   label: string;
@@ -77,10 +78,11 @@ interface NavItem {
       <nav class="flex-1 overflow-y-auto overflow-x-hidden py-3 px-2.5 space-y-0.5">
 
         <!-- MAIN GROUP -->
-        <p *ngIf="!isCollapsed()" class="section-title animate-fade-in">Main</p>
+        <p *ngIf="!isCollapsed() && hasAnyMainPermission()" class="section-title animate-fade-in">Main</p>
 
         <!-- Dashboard -->
-        <a routerLink="/dashboard"
+        <a *ngIf="authStore.hasPermission('dashboard')"
+           routerLink="/dashboard"
            routerLinkActive="active"
            (click)="closeMobileMenu()"
            [title]="isCollapsed() ? 'Dashboard' : ''"
@@ -93,7 +95,8 @@ interface NavItem {
         </a>
 
         <!-- Pre-Dispatch -->
-        <a routerLink="/pre-dispatch"
+        <a *ngIf="authStore.hasPermission('pre-dispatch')"
+           routerLink="/pre-dispatch"
            routerLinkActive="active"
            (click)="closeMobileMenu()"
            class="nav-item group tooltip-trigger">
@@ -105,7 +108,8 @@ interface NavItem {
         </a>
 
         <!-- Ongoing Trips -->
-        <a routerLink="/ongoing-trips"
+        <a *ngIf="authStore.hasPermission('ongoing-trips')"
+           routerLink="/ongoing-trips"
            routerLinkActive="active"
            (click)="closeMobileMenu()"
            class="nav-item group tooltip-trigger">
@@ -117,7 +121,8 @@ interface NavItem {
         </a>
 
         <!-- Completed Trips -->
-        <a routerLink="/completed-trips"
+        <a *ngIf="authStore.hasPermission('completed-trips')"
+           routerLink="/completed-trips"
            routerLinkActive="active"
            (click)="closeMobileMenu()"
            class="nav-item group tooltip-trigger">
@@ -129,13 +134,13 @@ interface NavItem {
         </a>
 
         <!-- FINANCE GROUP -->
-        <div *ngIf="!isCollapsed()" class="pt-1">
+        <div *ngIf="!isCollapsed() && hasAnyFinancePermission()" class="pt-1">
           <p class="section-title animate-fade-in">Finance</p>
         </div>
-        <div *ngIf="isCollapsed()" class="my-2 border-t border-slate-100"></div>
+        <div *ngIf="isCollapsed() && hasAnyFinancePermission()" class="my-2 border-t border-slate-100"></div>
 
         <!-- Billing (Expandable) -->
-        <div class="space-y-0.5 relative">
+        <div *ngIf="hasBillingAccess()" class="space-y-0.5 relative">
           <button (click)="toggleBillingMenu()"
              [class.active]="isBillingActive()"
              class="w-full text-left nav-item group tooltip-trigger flex items-center justify-between"
@@ -152,14 +157,15 @@ interface NavItem {
           
           <!-- Billing Children -->
           <div *ngIf="isBillingOpen() && !isCollapsed()" class="pl-10 space-y-1 mt-1 pb-1 animate-fade-in">
-            <a routerLink="/billing-queue" routerLinkActive="text-brand-600 font-semibold" (click)="closeMobileMenu()" class="block py-1 text-sm text-slate-500 hover:text-slate-800 transition-colors">Billing Queue</a>
-            <a routerLink="/draft-billing" routerLinkActive="text-brand-600 font-semibold" (click)="closeMobileMenu()" class="block py-1 text-sm text-slate-500 hover:text-slate-800 transition-colors">Draft Billings</a>
-            <a routerLink="/printed-billing" routerLinkActive="text-brand-600 font-semibold" (click)="closeMobileMenu()" class="block py-1 text-sm text-slate-500 hover:text-slate-800 transition-colors">Printed Billings</a>
+            <a *ngIf="authStore.hasPermission('billing-queue')" routerLink="/billing-queue" routerLinkActive="text-brand-600 font-semibold" (click)="closeMobileMenu()" class="block py-1 text-sm text-slate-500 hover:text-slate-800 transition-colors">Billing Queue</a>
+            <a *ngIf="authStore.hasPermission('draft-billing')" routerLink="/draft-billing" routerLinkActive="text-brand-600 font-semibold" (click)="closeMobileMenu()" class="block py-1 text-sm text-slate-500 hover:text-slate-800 transition-colors">Draft Billings</a>
+            <a *ngIf="authStore.hasPermission('printed-billing')" routerLink="/printed-billing" routerLinkActive="text-brand-600 font-semibold" (click)="closeMobileMenu()" class="block py-1 text-sm text-slate-500 hover:text-slate-800 transition-colors">Printed Billings</a>
           </div>
         </div>
 
         <!-- Reconciliation -->
-        <a routerLink="/reconciliation-workspace"
+        <a *ngIf="authStore.hasPermission('reconciliation')"
+           routerLink="/reconciliation-workspace"
            routerLinkActive="active"
            (click)="closeMobileMenu()"
            class="nav-item group tooltip-trigger">
@@ -171,7 +177,8 @@ interface NavItem {
         </a>
 
         <!-- Payroll -->
-        <a routerLink="/payroll"
+        <a *ngIf="authStore.hasPermission('payroll')"
+           routerLink="/payroll"
            routerLinkActive="active"
            (click)="closeMobileMenu()"
            class="nav-item group tooltip-trigger">
@@ -183,13 +190,14 @@ interface NavItem {
         </a>
 
         <!-- MANAGEMENT GROUP -->
-        <div *ngIf="!isCollapsed()" class="pt-1">
+        <div *ngIf="!isCollapsed() && hasAnyManagementPermission()" class="pt-1">
           <p class="section-title animate-fade-in">Management</p>
         </div>
-        <div *ngIf="isCollapsed()" class="my-2 border-t border-slate-100"></div>
+        <div *ngIf="isCollapsed() && hasAnyManagementPermission()" class="my-2 border-t border-slate-100"></div>
 
         <!-- Fleet -->
-        <a routerLink="/fleet"
+        <a *ngIf="authStore.hasPermission('fleet')"
+           routerLink="/fleet"
            routerLinkActive="active"
            (click)="closeMobileMenu()"
            class="nav-item group tooltip-trigger">
@@ -201,7 +209,8 @@ interface NavItem {
         </a>
 
         <!-- Reports -->
-        <a routerLink="/reports"
+        <a *ngIf="authStore.hasPermission('reports')"
+           routerLink="/reports"
            routerLinkActive="active"
            (click)="closeMobileMenu()"
            class="nav-item group tooltip-trigger">
@@ -213,13 +222,14 @@ interface NavItem {
         </a>
 
         <!-- SYSTEM GROUP -->
-        <div *ngIf="!isCollapsed()" class="pt-1">
+        <div *ngIf="!isCollapsed() && hasAnySystemPermission()" class="pt-1">
           <p class="section-title animate-fade-in">System</p>
         </div>
-        <div *ngIf="isCollapsed()" class="my-2 border-t border-slate-100"></div>
+        <div *ngIf="isCollapsed() && hasAnySystemPermission()" class="my-2 border-t border-slate-100"></div>
 
         <!-- Audit -->
-        <a routerLink="/audit"
+        <a *ngIf="authStore.hasPermission('audit')"
+           routerLink="/audit"
            routerLinkActive="active"
            (click)="closeMobileMenu()"
            class="nav-item group tooltip-trigger">
@@ -229,6 +239,20 @@ interface NavItem {
           <span *ngIf="!isCollapsed()" class="ml-2.5 text-sm font-medium truncate animate-fade-in">Audit</span>
           <span *ngIf="isCollapsed()" class="tooltip-text">Audit</span>
         </a>
+
+        <!-- User Management (Visible to Owner or permitted users) -->
+        <a *ngIf="authStore.hasPermission('users') || authStore.isOwner()"
+           routerLink="/users"
+           routerLinkActive="active"
+           (click)="closeMobileMenu()"
+           class="nav-item group tooltip-trigger">
+          <div class="flex-shrink-0 w-5 h-5 flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px] transition-transform duration-150 group-hover:scale-110">manage_accounts</span>
+          </div>
+          <span *ngIf="!isCollapsed()" class="ml-2.5 text-sm font-medium truncate animate-fade-in">Users & Security</span>
+          <span *ngIf="isCollapsed()" class="tooltip-text">Users & Security</span>
+        </a>
+
       </nav>
 
       <!-- ── Bottom: Collapse Toggle + User Card ────────────── -->
@@ -236,13 +260,17 @@ interface NavItem {
 
         <!-- User Card (expanded only) -->
         <div *ngIf="!isCollapsed()" class="px-3 py-3 flex items-center gap-2.5 animate-fade-in">
-          <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-xs flex-shrink-0"
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-xs flex-shrink-0 shadow-sm"
                style="background: linear-gradient(135deg, #1E3A5F 0%, #2563EB 100%);">
-            JO
+            {{ userInitials() }}
           </div>
           <div class="min-w-0 flex-1">
-            <p class="text-xs font-bold text-slate-800 leading-tight truncate">Joemar Porbido</p>
-            <p class="text-[10px] text-slate-400 font-medium truncate">Admin · Dispatcher</p>
+            <p class="text-xs font-bold text-slate-800 leading-tight truncate">
+              {{ authStore.currentUser()?.name || 'Guest User' }}
+            </p>
+            <p class="text-[10px] text-slate-400 font-medium truncate">
+              {{ authStore.currentUser()?.roleLabel || 'Operator' }}
+            </p>
           </div>
           <div class="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" title="Online"></div>
         </div>
@@ -265,11 +293,22 @@ interface NavItem {
 })
 export class SidebarComponent {
   tmsService = inject(TmsService);
+  authStore = inject(AuthStore);
   router = inject(Router);
   
   isMobileOpen = signal<boolean>(false);
   isCollapsed   = signal<boolean>(false);
   isBillingOpen = signal<boolean>(false);
+
+  userInitials = computed(() => {
+    const user = this.authStore.currentUser();
+    if (!user || !user.name) return 'U';
+    const parts = user.name.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return parts[0].slice(0, 2).toUpperCase();
+  });
 
   toggleMobileMenu() { this.isMobileOpen.update(v => !v); }
   closeMobileMenu()  { this.isMobileOpen.set(false); }
@@ -293,5 +332,35 @@ export class SidebarComponent {
   isBillingActive(): boolean {
     const url = this.router.url;
     return url.includes('/billing-queue') || url.includes('/draft-billing') || url.includes('/printed-billing');
+  }
+
+  hasBillingAccess(): boolean {
+    return this.authStore.hasPermission('billing-queue') ||
+           this.authStore.hasPermission('draft-billing') ||
+           this.authStore.hasPermission('printed-billing');
+  }
+
+  hasAnyMainPermission(): boolean {
+    return this.authStore.hasPermission('dashboard') ||
+           this.authStore.hasPermission('pre-dispatch') ||
+           this.authStore.hasPermission('ongoing-trips') ||
+           this.authStore.hasPermission('completed-trips');
+  }
+
+  hasAnyFinancePermission(): boolean {
+    return this.hasBillingAccess() ||
+           this.authStore.hasPermission('reconciliation') ||
+           this.authStore.hasPermission('payroll');
+  }
+
+  hasAnyManagementPermission(): boolean {
+    return this.authStore.hasPermission('fleet') ||
+           this.authStore.hasPermission('reports');
+  }
+
+  hasAnySystemPermission(): boolean {
+    return this.authStore.hasPermission('audit') ||
+           this.authStore.hasPermission('users') ||
+           this.authStore.isOwner();
   }
 }
