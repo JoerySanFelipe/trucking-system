@@ -120,6 +120,20 @@
 
 ---
 
+### [2026-11-08] 🚛 FLEET STATUS SYNCHRONIZATION: DUAL DRIVER & HELPER "IN TRANSIT" COUPLING
+
+**Scope**: In `src/app/core/application/stores/dispatch.store.ts` and `src/app/features/dispatch/dispatch.component.ts`:
+- **Root Cause**: Previously, `syncFleetAvailabilityForTripStatus()` and `confirmDispatch()` exclusively updated the assigned Driver's status to `'In Transit'` while leaving the assigned Helper in `'Active'` status.
+- **Bi-directional Crew Coupling**:
+  - Updated `syncFleetAvailabilityForTripStatus()` to extract `helperName` and synchronously transition both Driver and Helper to `'In Transit'` when trip status is `'DISPATCHED'` or `'IN_TRANSIT'`.
+  - Conversely, upon reaching `'PENDING_LIQUIDATION'`, `'COMPLETED'`, or `'ARRIVED'`, both Driver and Helper are restored to `'Active'` status alongside the Truck asset transitioning to `'Available'`.
+  - Added optimistic live dispatch sync in `dispatch.component.ts` for `helperMember`.
+  - Connected automatic synchronization inside `DispatchStore.addTrip()`, `DispatchStore.updateTrip()` (on crew change), and `DispatchStore.deleteTrip()`.
+  - Added `reconcileActiveTripCrewStatuses()` running on collection load to retroactively self-heal any existing active dispatches where helpers were previously left in `'Active'`.
+- **Compiler Proof**: Validated via `npx ng build --configuration=development` — **Exit Code 0** (42.79s clean build, 0 errors).
+
+---
+
 ### [2026-11-08] 💰 TRIP CASH ACCOUNTING & CASH ADVANCE ARCHITECTURAL UNIFICATION
 
 **Scope**: In `src/app/core/models/trip.models.ts`, `src/app/core/models/fleet.models.ts`, `src/app/core/application/stores/fleet.store.ts`, `src/app/features/trips/trip-details.component.ts`, `src/app/shared/ui-kit/transactions-table/transactions-table.component.ts`, and `src/app/features/payroll/payroll.component.ts`:
