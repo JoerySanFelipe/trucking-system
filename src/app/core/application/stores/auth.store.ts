@@ -11,6 +11,11 @@ interface LockoutState {
 
 const STORAGE_KEY_USER = 'porbido_current_user_id';
 const STORAGE_KEY_LOCKOUT = 'porbido_auth_lockout_state';
+const STORAGE_KEY_LAST_ACTIVITY = 'porbido_last_activity_timestamp';
+const STORAGE_KEY_LOCKED = 'porbido_session_locked';
+
+// Inactivity auto-lock threshold: 25 minutes
+export const INACTIVITY_TIMEOUT_MS = 25 * 60 * 1000;
 
 @Injectable({
   providedIn: 'root'
@@ -40,6 +45,10 @@ export class AuthStore {
   readonly isLockedOut = signal<boolean>(false);
   readonly lockoutSecondsRemaining = signal<number>(0);
 
+  // Inactivity & Session Lock State (25-min auto-lock + manual lock)
+  readonly isSessionLocked = signal<boolean>(false);
+  readonly lastActivityTimestamp = signal<number>(Date.now());
+
   // Global Unauthorized Access State (Triggers modal prompt)
   readonly showUnauthorizedModal = signal<boolean>(false);
   readonly unauthorizedAttemptedPath = signal<string>('');
@@ -51,6 +60,7 @@ export class AuthStore {
     this.restoreLockoutState();
     this.initLiveSync();
     this.restoreSession();
+    this.initInactivityTracker();
   }
 
   // ── 1. CLOUD FIRESTORE REAL-TIME SYNC ───────────────────────────────────────
@@ -99,21 +109,138 @@ export class AuthStore {
     const target = this.users().find(u => u.id === userId);
     if (target) {
       this.currentUserId.set(target.id);
+      this.isSessionLocked.set(false);
       try {
         localStorage.setItem(STORAGE_KEY_USER, target.id);
+        localStorage.removeItem(STORAGE_KEY_LOCKED);
       } catch {}
+      this.recordActivity();
     }
   }
 
   logout() {
     this.currentUserId.set(null);
+    this.isSessionLocked.set(false);
     try {
       localStorage.removeItem(STORAGE_KEY_USER);
+      localStorage.removeItem(STORAGE_KEY_LOCKED);
+      localStorage.removeItem(STORAGE_KEY_LAST_ACTIVITY);
     } catch {}
     this.router.navigate(['/login']);
   }
 
-  // ── 3. LOCKOUT REFRESH-PROOF ENGINE ─────────────────────────────────────────
+  // ── 3. 25-MINUTE INACTIVITY & SESSION LOCK ENGINE ───────────────────────────
+  private initInactivityTracker() {
+    if (typeof window === 'undefined') return;
+
+    try {
+      // 1. Check if session was explicitly locked before reload
+      const wasLocked = localStorage.getItem(STORAGE_KEY_LOCKED);
+      if (wasLocked === 'true' && this.currentUserId()) {
+        this.isSessionLocked.set(true);
+      }
+
+      // 2. Check if inactivity threshold elapsed while tab was closed/asleep
+      const savedActivity = localStorage.getItem(STORAGE_KEY_LAST_ACTIVITY);
+      if (savedActivity) {
+        const last = Number(savedActivity);
+        this.lastActivityTimestamp.set(last);
+        if (Date.now() - last >= INACTIVITY_TIMEOUT_MS && this.currentUserId()) {
+          this.lockSession();
+        }
+      } else {
+        this.recordActivity();
+      }
+    } catch {}
+
+    // 3. User Interaction Listeners with Throttling
+    const activityEvents = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'];
+    let lastThrottledTime = 0;
+    const onUserActivity = () => {
+      const now = Date.now();
+      // Throttle recording to every 2 seconds to avoid excessive localStorage operations
+      if (now - lastThrottledTime > 2000) {
+        lastThrottledTime = now;
+        this.recordActivity();
+      }
+    };
+
+    activityEvents.forEach(evt => {
+      window.addEventListener(evt, onUserActivity, { passive: true });
+    });
+
+    // 4. Tab Visibility Listener (tab woke up from sleep or user switched back)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        this.checkInactivity();
+      }
+    });
+
+    // 5. Periodic Inactivity Check every 10 seconds
+    setInterval(() => {
+      this.checkInactivity();
+    }, 10000);
+  }
+
+  recordActivity() {
+    // If locked, passive user events do NOT reset the timer (only entering PIN unlocks)
+    if (this.isSessionLocked()) return;
+
+    const now = Date.now();
+    this.lastActivityTimestamp.set(now);
+    try {
+      localStorage.setItem(STORAGE_KEY_LAST_ACTIVITY, String(now));
+    } catch {}
+  }
+
+  checkInactivity() {
+    if (!this.currentUserId() || this.isSessionLocked()) return;
+
+    let last = this.lastActivityTimestamp();
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_LAST_ACTIVITY);
+      if (saved) {
+        last = Number(saved);
+      }
+    } catch {}
+
+    const elapsed = Date.now() - last;
+    if (elapsed >= INACTIVITY_TIMEOUT_MS) {
+      this.lockSession();
+    }
+  }
+
+  lockSession() {
+    if (!this.currentUserId()) return;
+    this.isSessionLocked.set(true);
+    try {
+      localStorage.setItem(STORAGE_KEY_LOCKED, 'true');
+    } catch {}
+  }
+
+  unlockSession(pin: string): { success: boolean; message?: string } {
+    const user = this.currentUser();
+    if (!user) {
+      return { success: false, message: 'No active session found.' };
+    }
+
+    const verification = this.verifyPin(user.id, pin);
+    if (verification.success) {
+      this.isSessionLocked.set(false);
+      try {
+        localStorage.removeItem(STORAGE_KEY_LOCKED);
+      } catch {}
+      this.recordActivity();
+      return { success: true };
+    }
+
+    return {
+      success: false,
+      message: verification.message || 'Incorrect PIN code.'
+    };
+  }
+
+  // ── 4. LOCKOUT REFRESH-PROOF ENGINE ─────────────────────────────────────────
   private restoreLockoutState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_LOCKOUT);

@@ -6022,6 +6022,27 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
   - Executed clean database wipe removing test dispatches.
   - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
 
+### [2026-11-10] 🔐 MULTI-USER RBAC, PIN LOGIN WITH BRUTE-FORCE LOCKOUT & 25-MIN INACTIVITY AUTO-LOCK
+- **Multi-User RBAC & Permission-Gated Navigation**:
+  - Implemented granular user permissions across all application modules (`DASHBOARD`, `PRE_DISPATCH`, `ONGOING_TRIPS`, `COMPLETED_TRIPS`, `SALES_BILLINGS`, `BILLING_QUEUE`, `COLLECTIONS`, `RECONCILIATION`, `PAYROLL`, `FLEET`, `CREW`, `CLIENTS`, `USERS`, `AUDIT_LOGS`).
+  - Added role presets (`OWNER` with full wildcard access, `DISPATCHER`, `BILLING`, `AUDITOR`, `CUSTOM`) with route-level security via `PermissionGuard` and unauthorized modal interceptor.
+  - Added dedicated User Management Hub (`/users`) for Owners to invite, edit, assign permissions, toggle active status, and reset PINs.
+- **4-Digit Numeric PIN Login & Progressive Rate Limiting**:
+  - Implemented 4-digit PIN authentication with on-screen numeric keypad and physical keyboard listeners.
+  - Progressive brute-force lockout: 5 consecutive failed attempts trigger a 30-second lockout timer (+30s for subsequent failures). The lockout expiration timestamp is strictly stored in `localStorage` so browser reloads or tab closures cannot reset the penalty.
+  - Implemented "Forgot PIN?" flow with self-service reset dialog.
+- **"For Review" Status Reason Dialog & Audit Trail**:
+  - Made the reason field strictly mandatory when transitioning any trip status to `FOR_REVIEW`.
+  - Displayed "For Review" operational alert banner and audit log in Trip Overview console.
+- **25-Minute Inactivity Auto-Lock & Header Lock Button**:
+  - Built automatic inactivity tracker (`INACTIVITY_TIMEOUT_MS = 25 * 60 * 1000`) in [`auth.store.ts`](file:///c:/kudecode/porbido-trucking/src/app/core/application/stores/auth.store.ts).
+  - Listens to throttled user interactions (`mousemove`, `mousedown`, `keydown`, `touchstart`, `scroll`) and document `visibilitychange`.
+  - Refresh and background sleep resilient: timestamps and lock state persisted to `localStorage`.
+  - Added dedicated Lock button (`material-symbols-outlined: lock`) in top navigation header and User Profile Dropdown.
+  - Standalone `SessionLockModalComponent` (`[appModalTeleport]`, `z-[250]`) protects active screen, requiring user PIN to unlock, with option to switch user or sign out.
+- **Verification**:
+  - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
+
 ---
 
 ## 🎯 Next Steps / Immediate Priorities

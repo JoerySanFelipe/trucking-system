@@ -5,12 +5,13 @@ import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SidebarComponent } from './shared/components/sidebar.component';
 import { UnauthorizedModalComponent } from './shared/components/unauthorized-modal.component';
+import { SessionLockModalComponent } from './shared/components/session-lock-modal.component';
 import { AuthStore } from './core/application/stores/auth.store';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, SidebarComponent, UnauthorizedModalComponent],
+  imports: [CommonModule, RouterOutlet, SidebarComponent, UnauthorizedModalComponent, SessionLockModalComponent],
   template: `
     <!-- ── Public / Auth Views (Login, Reset PIN) ─────────────── -->
     <div *ngIf="isAuthRoute()" class="min-h-screen bg-slate-50 font-sans antialiased">
@@ -79,6 +80,15 @@ import { AuthStore } from './core/application/stores/auth.store';
               <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-white" style="background:#D97706;"></span>
             </button>
 
+            <!-- Lock Session Button -->
+            <button
+              (click)="lockSession()"
+              type="button"
+              class="relative p-2 rounded-xl text-slate-400 hover:text-amber-700 hover:bg-amber-50 border border-transparent hover:border-amber-200 transition-all cursor-pointer flex items-center justify-center group"
+              title="Lock Session (25-min auto-lock active)">
+              <span class="material-symbols-outlined text-[20px] group-hover:text-amber-600 transition-colors">lock</span>
+            </button>
+
             <!-- User Profile & Dropdown -->
             <div class="relative">
               <div
@@ -123,6 +133,13 @@ import { AuthStore } from './core/application/stores/auth.store';
                   </button>
 
                   <button
+                    (click)="lockSession()"
+                    class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[16px] text-amber-600">lock</span>
+                    <span>Lock Session</span>
+                  </button>
+
+                  <button
                     (click)="logout()"
                     class="w-full text-left px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors">
                     <span class="material-symbols-outlined text-[16px]">logout</span>
@@ -144,6 +161,9 @@ import { AuthStore } from './core/application/stores/auth.store';
 
       <!-- Global Unauthorized Interceptor Modal -->
       <app-unauthorized-modal></app-unauthorized-modal>
+
+      <!-- Global Session Inactivity & Manual Lock Modal -->
+      <app-session-lock-modal></app-session-lock-modal>
     </div>
   `
 })
@@ -190,6 +210,11 @@ export class AppComponent {
   goToUsers() {
     this.isUserDropdownOpen.set(false);
     this.router.navigate(['/users']);
+  }
+
+  lockSession() {
+    this.isUserDropdownOpen.set(false);
+    this.authStore.lockSession();
   }
 
   logout() {
