@@ -1,6 +1,7 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { FirestoreAdapterService } from '../../infrastructure/firebase/firestore-adapter.service';
+import { EmailService } from '../../services/email.service';
 import { UserAccount, PinResetRequest, DEFAULT_USERS, APP_MODULE_PERMISSIONS } from '../../models/user.models';
 
 interface LockoutState {
@@ -22,6 +23,7 @@ export const INACTIVITY_TIMEOUT_MS = 25 * 60 * 1000;
 })
 export class AuthStore {
   private firestore = inject(FirestoreAdapterService);
+  private emailService = inject(EmailService);
   private router = inject(Router);
 
   // ── Reactive State Signals ──────────────────────────────────────────────────
@@ -412,7 +414,18 @@ export class AuthStore {
     const origin = window.location.origin;
     const resetLink = `${origin}/reset-pin?token=${token}&userId=${user.id}`;
 
-    // 4. Queue real email payload into Firestore 'mail' collection (Firebase Trigger Email extension standard)
+    // 4. Send real email via EmailJS (Direct inbox delivery)
+    const emailDispatch = await this.emailService.sendPinResetEmail({
+      userName: user.name,
+      userEmail: user.email,
+      resetLink
+    });
+
+    if (!emailDispatch.success) {
+      console.warn('[AuthStore] EmailJS direct dispatch warning:', emailDispatch.error);
+    }
+
+    // 5. Also queue real email payload into Firestore 'mail' collection (for historical backup / audit)
     try {
       const mailId = `mail-${Date.now()}`;
       await this.firestore.saveDocument('mail', mailId, {

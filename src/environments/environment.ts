@@ -8,5 +8,11 @@ export const environment = {
     messagingSenderId: "401033441463",
     appId: "1:401033441463:web:0dd07184f1bfcf03fd5d32",
     measurementId: "G-KX400BWST5"
+  },
+  emailjs: {
+    serviceId: "service_ggc6fmd",
+    templateId: "template_l0cfkck",
+    publicKey: "LtUn803JlsouQ-GO-",
+    privateKey: "DJrT3_mpZErolIwuqrP-g"
   }
 };
