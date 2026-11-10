@@ -12,7 +12,7 @@ import { Trip, TripDispatch, TripStatus, COHEntry, COHCategory, DriverLastTripBa
 import { FinanceCalculator } from '../../core/domain/rules/finance-calculator';
 import { AppDatePipe } from '../../core/utils/date-formatter';
 
-export type TripDetailTab = 'OVERVIEW' | 'COH_LEDGER' | 'POD_SCAN' | 'FINANCIAL_STATEMENT';
+export type TripDetailTab = 'OVERVIEW' | 'COH_LEDGER' | 'POD_SCAN' | 'FINANCIAL_STATEMENT' | 'REVIEW_LOGS';
 
 export interface ProofItem {
   id: string;
@@ -459,6 +459,21 @@ import { REVIEW_CATEGORIES } from '../../shared/components/flag-review-modal.com
             <span>Financials</span>
           </button>
 
+          <!-- Tab 5: Audit & Reviews -->
+          <button
+            (click)="activeTab.set('REVIEW_LOGS')"
+            [ngClass]="activeTab() === 'REVIEW_LOGS' ? 'bg-brand-600 text-white font-semibold shadow-brand' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium'"
+            class="px-4 py-2.5 rounded-xl text-xs inline-flex items-center gap-2 transition-all flex-shrink-0 cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]">rate_review</span>
+            <span>Audit &amp; Reviews</span>
+            <span *ngIf="trip()?.status === 'FOR_REVIEW'" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white animate-pulse">
+              Under Review
+            </span>
+            <span *ngIf="trip()?.status !== 'FOR_REVIEW' && reviewHistoryCount() > 0" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold" [ngClass]="activeTab() === 'REVIEW_LOGS' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'">
+              {{ reviewHistoryCount() }}
+            </span>
+          </button>
+
         </div>
 
         <!-- ── 3. TAB CONTENT 1: OVERVIEW ───────────────────────────────────────── -->
@@ -785,9 +800,18 @@ import { REVIEW_CATEGORIES } from '../../shared/components/flag-review-modal.com
                 <span class="material-symbols-outlined text-[20px] text-slate-500">history_edu</span>
                 <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Audit &amp; Review History</h2>
               </div>
-              <span class="badge text-[10px] font-bold" [ngClass]="trip()?.status === 'FOR_REVIEW' ? 'badge-rose' : 'badge-emerald'">
-                {{ trip()?.status === 'FOR_REVIEW' ? 'Action Required' : 'Audit Cleared' }}
-              </span>
+              <div class="flex items-center gap-2">
+                <span class="badge text-[10px] font-bold" [ngClass]="trip()?.status === 'FOR_REVIEW' ? 'badge-rose' : 'badge-emerald'">
+                  {{ trip()?.status === 'FOR_REVIEW' ? 'Action Required' : 'Audit Cleared' }}
+                </span>
+                <button
+                  (click)="activeTab.set('REVIEW_LOGS')"
+                  type="button"
+                  class="btn-secondary text-[11px] px-2.5 py-1 rounded-lg inline-flex items-center gap-1 cursor-pointer hover:bg-slate-100 transition-colors">
+                  <span>Open Audit Tab</span>
+                  <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+                </button>
+              </div>
             </div>
 
             <!-- List of review logs -->
@@ -1255,6 +1279,195 @@ import { REVIEW_CATEGORIES } from '../../shared/components/flag-review-modal.com
         <div *ngIf="trip()?.notes" class="card p-4 border-l-4 border-l-warning bg-amber-50/40">
           <span class="text-[10px] font-bold text-amber-800 uppercase tracking-wider block mb-0.5">Operational Notes</span>
           <p class="text-xs text-amber-900 font-medium">{{ trip()?.notes }}</p>
+        </div>
+
+      </div>
+
+      <!-- ── 7. TAB CONTENT 5: AUDIT & REVIEW LOGS ────────────────────────────── -->
+      <div *ngIf="activeTab() === 'REVIEW_LOGS'" class="space-y-6 animate-fade-in">
+
+        <!-- Top Status Banner / Summary Header -->
+        <div class="card p-6" [ngClass]="trip()?.status === 'FOR_REVIEW' ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200 bg-white'">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-2xs"
+                   [ngClass]="trip()?.status === 'FOR_REVIEW' ? 'bg-rose-100 text-rose-600 border border-rose-200' : 'bg-emerald-100 text-emerald-600 border border-emerald-200'">
+                <span class="material-symbols-outlined text-[28px]">
+                  {{ trip()?.status === 'FOR_REVIEW' ? 'rate_review' : 'verified' }}
+                </span>
+              </div>
+              <div>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <h2 class="text-base font-bold text-slate-900 tracking-tight">Audit &amp; Operational Reviews</h2>
+                  <span class="badge text-xs font-bold"
+                        [ngClass]="trip()?.status === 'FOR_REVIEW' ? 'badge-rose' : 'badge-emerald'">
+                    {{ trip()?.status === 'FOR_REVIEW' ? 'Active Review In Progress' : 'Audit Cleared' }}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-500 mt-1">
+                  {{ trip()?.status === 'FOR_REVIEW' 
+                    ? 'This trip is currently flagged with operational or documentation discrepancies requiring verification.' 
+                    : 'All recorded discrepancies have been reviewed, verified, and cleared by authorized personnel.' }}
+                </p>
+              </div>
+            </div>
+
+            <!-- Quick Action if FOR_REVIEW -->
+            <div *ngIf="trip()?.status === 'FOR_REVIEW'" class="flex items-center gap-2">
+              <button
+                *ngIf="authStore.canResolveReview()"
+                (click)="openResolveReviewModal()"
+                type="button"
+                class="btn-primary text-xs px-4 py-2.5 bg-rose-600 hover:bg-rose-700 border-rose-600 text-white font-semibold rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">task_alt</span>
+                <span>Resolve &amp; Clear Review</span>
+              </button>
+              <div *ngIf="!authStore.canResolveReview()" class="px-3 py-1.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-medium flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px]">lock</span>
+                <span>Restricted to Billing / Auditor / Owner</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3 Mini Metric Tiles -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-5 border-t border-slate-200/80">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/60">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block font-mono">Current Trip Status</span>
+              <span class="text-sm font-bold text-slate-800 mt-0.5 block">{{ trip()?.status || 'UNKNOWN' }}</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/60">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block font-mono">Total Flagged Times</span>
+              <span class="text-sm font-bold text-slate-800 mt-0.5 block font-mono">{{ reviewHistoryCount() }}</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/60">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block font-mono">Resolution State</span>
+              <span class="text-sm font-bold mt-0.5 block" [ngClass]="trip()?.status === 'FOR_REVIEW' ? 'text-rose-600' : 'text-emerald-600'">
+                {{ trip()?.status === 'FOR_REVIEW' ? 'Action Required' : 'Cleared / Resolved' }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Discrepancy Card (If currently FOR_REVIEW) -->
+        <div *ngIf="trip()?.status === 'FOR_REVIEW'" class="card p-6 border-l-4 border-l-rose-500 bg-white space-y-4 shadow-xs">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-[18px] text-rose-600">warning</span>
+              <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Active Discrepancy Under Audit</h3>
+            </div>
+            <span class="badge badge-rose text-[10px] font-bold uppercase">Pending Resolution</span>
+          </div>
+
+          <!-- Categories -->
+          <div *ngIf="trip()?.reviewCategories && (trip()?.reviewCategories?.length || 0) > 0" class="space-y-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">Category Tags</span>
+            <div class="flex flex-wrap gap-2">
+              <span *ngFor="let cat of trip()?.reviewCategories" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-1.5 shadow-2xs">
+                <span class="material-symbols-outlined text-[14px]">label</span>
+                <span>{{ cat }}</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Flag Reason -->
+          <div class="space-y-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">Detailed Reason &amp; Verification Instructions</span>
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-sm leading-relaxed whitespace-pre-wrap font-medium">
+              {{ trip()?.reviewReason || 'No specific reason provided.' }}
+            </div>
+          </div>
+
+          <!-- Metadata footer -->
+          <div class="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100 flex-wrap gap-2">
+            <div class="flex items-center gap-3">
+              <span>Flagged by: <strong class="text-slate-800">{{ trip()?.reviewedBy || 'Staff User' }}</strong></span>
+              <span>•</span>
+              <span>Date: <strong class="text-slate-800">{{ trip()?.reviewedAt | appDate }}</strong></span>
+            </div>
+            <button
+              *ngIf="authStore.canResolveReview()"
+              (click)="openResolveReviewModal()"
+              type="button"
+              class="btn-primary text-xs px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg flex items-center gap-1 cursor-pointer shadow-2xs">
+              <span class="material-symbols-outlined text-[14px]">task_alt</span>
+              <span>Mark as Resolved</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Historical Review Logs List -->
+        <div class="card p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-[18px] text-slate-500">history</span>
+              <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Resolution History &amp; Corrective Logs</h3>
+            </div>
+            <span class="text-xs text-slate-400 font-mono">
+              {{ (trip()?.reviewHistory?.length || 0) }} Historical {{ (trip()?.reviewHistory?.length === 1) ? 'Record' : 'Records' }}
+            </span>
+          </div>
+
+          <!-- Empty State if no resolved logs -->
+          <div *ngIf="!trip()?.reviewHistory || trip()?.reviewHistory?.length === 0" class="py-10 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <span class="material-symbols-outlined text-[24px]">task_alt</span>
+            </div>
+            <h4 class="text-xs font-bold text-slate-800">No Past Resolution Logs</h4>
+            <p class="text-[11px] text-slate-400 max-w-sm mx-auto mt-1">
+              {{ trip()?.status === 'FOR_REVIEW' 
+                ? 'Once this active discrepancy is resolved, the corrective notes and auditor identity will be permanently recorded here.' 
+                : 'This trip has not required any corrective actions or discrepancy resolutions.' }}
+            </p>
+          </div>
+
+          <!-- List of historical logs -->
+          <div *ngIf="trip()?.reviewHistory && (trip()?.reviewHistory?.length || 0) > 0" class="space-y-4">
+            <div *ngFor="let log of trip()?.reviewHistory; let i = index" class="p-5 rounded-2xl border border-slate-200 bg-white space-y-3.5 shadow-2xs">
+              
+              <!-- Log Header -->
+              <div class="flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-bold font-mono">
+                    #{{ (trip()?.reviewHistory?.length || 0) - i }}
+                  </span>
+                  <div>
+                    <strong class="text-slate-900 text-xs font-bold">Issue Resolved</strong>
+                    <span class="text-[11px] text-slate-400 ml-2">➔ Transitioned to <strong class="text-slate-700">{{ log.resolvedStatus || 'RESOLVED' }}</strong></span>
+                  </div>
+                </div>
+                <span class="text-xs text-slate-500 font-medium flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[14px] text-slate-400">schedule</span>
+                  <span>Resolved on {{ log.resolvedAt | appDate }}</span>
+                </span>
+              </div>
+
+              <!-- Discrepancy Summary Box -->
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-slate-500 uppercase font-mono tracking-wider">Flagged Discrepancy</span>
+                  <span class="text-slate-500">By <strong>{{ log.flaggedBy }}</strong> on {{ log.flaggedAt | appDate }}</span>
+                </div>
+                <p class="text-xs text-slate-800 font-medium leading-relaxed">{{ log.reason }}</p>
+                
+                <div *ngIf="log.categories && log.categories.length > 0" class="flex flex-wrap gap-1.5 pt-1">
+                  <span *ngFor="let cat of log.categories" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-50 border border-rose-200 text-rose-700">
+                    🏷 {{ cat }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Resolution & Corrective Notes Box -->
+              <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-emerald-800 uppercase font-mono tracking-wider">Resolution Notes &amp; Corrective Action</span>
+                  <span class="text-emerald-700 font-semibold">Cleared by {{ log.resolvedBy }}</span>
+                </div>
+                <p class="text-xs text-slate-800 font-medium leading-relaxed whitespace-pre-wrap">{{ log.resolutionNotes }}</p>
+              </div>
+
+            </div>
+          </div>
+
         </div>
 
       </div>
@@ -2255,6 +2468,14 @@ export class TripDetailsComponent implements OnInit {
       }
     }
     return null;
+  });
+
+  reviewHistoryCount = computed<number>(() => {
+    const t = this.trip();
+    if (!t) return 0;
+    const historyCount = t.reviewHistory?.length || 0;
+    if (t.status === 'FOR_REVIEW' && historyCount === 0) return 1;
+    return historyCount + (t.status === 'FOR_REVIEW' ? 1 : 0);
   });
 
   cohList = computed(() => {

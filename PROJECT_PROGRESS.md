@@ -6066,6 +6066,10 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
   - Resolving a review strictly mandates entering resolution notes and selecting a target operational status (`PENDING_LIQUIDATION`, `IN_TRANSIT`, `DISPATCHED`, `COMPLETED`).
   - `dispatchStore.resolveTripReview()` records `resolutionNotes`, `resolvedBy`, `resolvedAt`, updates trip status, and appends a `TripReviewLog` to `reviewHistory`.
   - Added a dedicated "Audit & Review History" timeline card in the Trip Overview tab displaying active discrepancies and resolved audit logs with timestamps and resolver names.
+- **Dedicated "Audit & Reviews" Tab in Trip Overview**:
+  - Added full 5th tab `Audit & Reviews` (`REVIEW_LOGS`) to the navigation tab bar of [`trip-details.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trip-details.component.ts) with real-time pending badges and history counts.
+  - Features high-visibility Audit & Operational Reviews header, mini-metrics (Current Status, Flagged Times, Resolution State), active discrepancy inspection box, and a chronological history list displaying who flagged the issue, discrepancy reasons, category tags, resolution notes, and the resolver's identity and timestamp.
+  - Cross-navigation button from Overview tab directly into the dedicated Audit & Reviews console.
 - **Verification**:
   - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
 
