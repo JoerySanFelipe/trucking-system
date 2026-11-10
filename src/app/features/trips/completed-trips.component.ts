@@ -9,6 +9,7 @@ import { FilterCardComponent } from '../../shared/ui-kit/filter-card/filter-card
 import { ToolbarComponent } from '../../shared/ui-kit/toolbar/toolbar.component';
 import { EmptyStateComponent } from '../../shared/ui-kit/empty-state/empty-state.component';
 import { StatusBadgeComponent } from '../../shared/ui-kit/status-badge/status-badge.component';
+import { FlagReviewModalComponent } from '../../shared/components/flag-review-modal.component';
 import { formatAppDate } from '../../core/utils/date-formatter';
 import { ReportExportService } from '../../core/services/report-export.service';
 
@@ -22,7 +23,8 @@ import { ReportExportService } from '../../core/services/report-export.service';
     FilterCardComponent,
     ToolbarComponent,
     EmptyStateComponent,
-    StatusBadgeComponent
+    StatusBadgeComponent,
+    FlagReviewModalComponent
   ],
   template: `
     <div class="w-full space-y-6 animate-fade-in-up pb-12">
@@ -376,10 +378,22 @@ import { ReportExportService } from '../../core/services/report-export.service';
                   </div>
                 </td>
 
-                <!-- Col 7: Status -->
+                <!-- Col 7: Status & Quick Review Action -->
                 <td class="text-right whitespace-nowrap">
-                  <div class="flex flex-col items-end">
-                    <app-status-badge [status]="getTripStatus(trip)"></app-status-badge>
+                  <div class="flex items-center justify-end gap-1.5">
+                    <div class="flex flex-col items-end">
+                      <app-status-badge [status]="getTripStatus(trip)"></app-status-badge>
+                    </div>
+
+                    <!-- Quick Flag Button -->
+                    <button
+                      *ngIf="trip.status !== 'FOR_REVIEW'"
+                      type="button"
+                      (click)="$event.stopPropagation(); openFlagModal(trip)"
+                      title="Flag Trip for Review"
+                      class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer flex-shrink-0">
+                      <span class="material-symbols-outlined text-[16px]">flag</span>
+                    </button>
                   </div>
                 </td>
 
@@ -403,6 +417,13 @@ import { ReportExportService } from '../../core/services/report-export.service';
         </div>
       </div>
 
+      <!-- Quick Flag For Review Modal -->
+      <app-flag-review-modal
+        [isOpen]="isFlagModalOpen()"
+        [trip]="selectedTripToFlag()"
+        (closed)="closeFlagModal()">
+      </app-flag-review-modal>
+
     </div>
   `
 })
@@ -411,6 +432,19 @@ export class CompletedTripsComponent {
   dispatchStore = inject(DispatchStore);
   fleetStore = inject(FleetStore);
   private reportExportService = inject(ReportExportService);
+
+  isFlagModalOpen = signal<boolean>(false);
+  selectedTripToFlag = signal<TripDispatch | null>(null);
+
+  openFlagModal(trip: TripDispatch) {
+    this.selectedTripToFlag.set(trip);
+    this.isFlagModalOpen.set(true);
+  }
+
+  closeFlagModal() {
+    this.isFlagModalOpen.set(false);
+    this.selectedTripToFlag.set(null);
+  }
 
   selectedFilter = signal<string>('ALL');
   selectedTruckFilter = signal<string>('ALL');

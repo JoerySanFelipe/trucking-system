@@ -44,6 +44,12 @@ export class AuthStore {
     return this.currentUser()?.role === 'OWNER';
   });
 
+  // Review Resolution Authorization: Owner, Billing, and Auditor can resolve flagged trips
+  readonly canResolveReview = computed<boolean>(() => {
+    const role = this.currentUser()?.role;
+    return role === 'OWNER' || role === 'BILLING' || role === 'AUDITOR';
+  });
+
   // Lockout State
   readonly failedAttempts = signal<number>(0);
   readonly isLockedOut = signal<boolean>(false);

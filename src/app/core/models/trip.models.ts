@@ -12,6 +12,18 @@ export type CADeductionPreference = 'NEXT_TRIP_ALLOWANCE' | 'MONTHLY_PAYROLL';
 
 export type CostCategory = 'DIESEL' | 'TOLL_FEES' | 'FOOD_PER_DIEM' | 'TRUCK_REPAIR' | 'OTHER_EXPENSE' | 'SOP' | 'CASH_ADVANCE_DRIVER' | 'CASH_ADVANCE_HELPER';
 
+export interface TripReviewLog {
+  id: string;
+  flaggedBy: string;
+  flaggedAt: string;
+  reason: string;
+  categories: string[];
+  resolvedBy?: string;
+  resolvedAt?: string;
+  resolutionNotes?: string;
+  resolvedStatus?: TripStatus;
+}
+
 export interface TripCostItem {
   id: string;              // Format: ID_Date e.g. "cst01_01-22-2026"
   category: CostCategory;
@@ -147,6 +159,11 @@ export interface Trip {
   reviewReason?: string;
   reviewedBy?: string;
   reviewedAt?: string;
+  reviewCategories?: string[];
+  resolutionNotes?: string;
+  resolvedBy?: string;
+  resolvedAt?: string;
+  reviewHistory?: TripReviewLog[];
   isResolved?: boolean;
 }
 

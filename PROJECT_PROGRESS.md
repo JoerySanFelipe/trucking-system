@@ -6046,9 +6046,33 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
 - **Verification**:
   - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
 
+### [2026-11-10] 🚩 COMPREHENSIVE "FOR REVIEW" TRIP OPERATIONAL AUDIT SYSTEM
+- **Direct PIN Login & Uniqueness Enforcement**:
+  - Removed user dropdown selector from login page; login is now 100% direct numeric PIN entry with automatic user account resolution.
+  - Implemented PIN uniqueness constraint across all user creation, updating, and password/PIN reset flows with collision prevention.
+  - Deactivated / inactive accounts (`isActive: false`) are strictly prohibited from authenticating or resuming active sessions.
+  - EmailJS integration for PIN reset delivered and verified with Status 200 OK.
+- **Discrepancy Category Checklist**:
+  - Defined 6 standardized operational discrepancy category tags (`Scale Weight / Tonnage Mismatch`, `Missing / Incomplete Receipts`, `Cash on Hand Discrepancy`, `Freight Rate / Billing Error`, `POD / Delivery Documentation Issue`, `Driver / Helper Bale Discrepancy`).
+  - Integrated discrepancy tag selector into the standalone `FlagReviewModalComponent` and the Trip Details Status Change modal.
+  - Badges rendered dynamically on flagged trip alert callout banners and audit logs.
+- **Quick Flag Action Button on Tables**:
+  - Added a direct flag icon button on rows in Ongoing Trips (`/ongoing-trips`) and Completed Trips (`/completed-trips`) tables.
+  - Opens `FlagReviewModalComponent` (`[appModalTeleport]`) showing TLO, Route, Truck & Driver details with category checklist and mandatory reason textarea.
+- **Role Permissions for Resolving Reviews**:
+  - Enforced RBAC check (`authStore.canResolveReview()`): only `OWNER`, `BILLING`, or `AUDITOR` roles are authorized to resolve a flagged trip review.
+  - Non-authorized roles view an informative restricted badge: `"Resolution restricted to Billing, Auditor, or Owner"`.
+- **Mandatory Resolution Notes & Historical Audit Trail**:
+  - Resolving a review strictly mandates entering resolution notes and selecting a target operational status (`PENDING_LIQUIDATION`, `IN_TRANSIT`, `DISPATCHED`, `COMPLETED`).
+  - `dispatchStore.resolveTripReview()` records `resolutionNotes`, `resolvedBy`, `resolvedAt`, updates trip status, and appends a `TripReviewLog` to `reviewHistory`.
+  - Added a dedicated "Audit & Review History" timeline card in the Trip Overview tab displaying active discrepancies and resolved audit logs with timestamps and resolver names.
+- **Verification**:
+  - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
+
 ---
 
 ## 🎯 Next Steps / Immediate Priorities
 
 1. **User Directives**:
-   - Verify fresh Pre-Dispatch creation in `/pre-dispatch` and confirm that only entered fields exist in the trip record and table views.
+   - Test "For Review" flagging directly from Ongoing Trips or Completed Trips table.
+   - Verify resolution workflow under authorized roles (`OWNER`, `BILLING`, `AUDITOR`) and review history timeline in Trip Details.

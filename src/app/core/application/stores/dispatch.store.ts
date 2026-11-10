@@ -6,6 +6,7 @@ import {
   COHEntry, 
   PendingDriverSubmission,
   TripCostItem,
+  TripReviewLog,
   Client,
   DEFAULT_CLIENTS
 } from '../../models/tms.models';
@@ -681,6 +682,11 @@ export class DispatchStore {
       ...(t.reviewReason !== undefined ? { reviewReason: t.reviewReason } : {}),
       ...(t.reviewedBy !== undefined ? { reviewedBy: t.reviewedBy } : {}),
       ...(t.reviewedAt !== undefined ? { reviewedAt: t.reviewedAt } : {}),
+      ...(t.reviewCategories !== undefined ? { reviewCategories: t.reviewCategories } : {}),
+      ...(t.resolutionNotes !== undefined ? { resolutionNotes: t.resolutionNotes } : {}),
+      ...(t.resolvedBy !== undefined ? { resolvedBy: t.resolvedBy } : {}),
+      ...(t.resolvedAt !== undefined ? { resolvedAt: t.resolvedAt } : {}),
+      ...(t.reviewHistory !== undefined ? { reviewHistory: t.reviewHistory } : {}),
       ...(t.isResolved !== undefined ? { isResolved: t.isResolved } : {})
     };
   }
@@ -715,10 +721,61 @@ export class DispatchStore {
   async updateTripStatus(
     tripId: string, 
     status: TripStatus, 
-    metadata?: { reviewReason?: string; reviewedBy?: string; reviewedAt?: string; isResolved?: boolean }
+    metadata?: Partial<Trip>
   ): Promise<void> {
     await this.updateTrip(tripId, { status, ...(metadata || {}) });
     await this.syncFleetAvailabilityForTripStatus(tripId, status);
+  }
+
+  async flagTripForReview(
+    tripId: string, 
+    payload: { reason: string; categories: string[]; flaggedBy: string }
+  ): Promise<void> {
+    const timestamp = new Date().toISOString();
+    const updates: Partial<Trip> = {
+      status: 'FOR_REVIEW',
+      reviewReason: payload.reason.trim(),
+      reviewCategories: payload.categories || [],
+      reviewedBy: payload.flaggedBy || 'Staff User',
+      reviewedAt: timestamp,
+      isResolved: false
+    };
+    await this.updateTrip(tripId, updates);
+  }
+
+  async resolveTripReview(
+    tripId: string, 
+    payload: { resolutionNotes: string; resolvedBy: string; targetStatus: TripStatus }
+  ): Promise<void> {
+    const trip = this.trips().find(t => t.id === tripId);
+    if (!trip) return;
+
+    const timestamp = new Date().toISOString();
+    const currentReviewLog: TripReviewLog = {
+      id: `rev-${Date.now()}`,
+      flaggedBy: trip.reviewedBy || 'Staff User',
+      flaggedAt: trip.reviewedAt || timestamp,
+      reason: trip.reviewReason || '',
+      categories: trip.reviewCategories || [],
+      resolvedBy: payload.resolvedBy || 'Authorized Staff',
+      resolvedAt: timestamp,
+      resolutionNotes: payload.resolutionNotes.trim(),
+      resolvedStatus: payload.targetStatus
+    };
+
+    const updatedHistory = [...(trip.reviewHistory || []), currentReviewLog];
+
+    const updates: Partial<Trip> = {
+      status: payload.targetStatus,
+      isResolved: true,
+      resolvedBy: payload.resolvedBy || 'Authorized Staff',
+      resolvedAt: timestamp,
+      resolutionNotes: payload.resolutionNotes.trim(),
+      reviewHistory: updatedHistory
+    };
+
+    await this.updateTrip(tripId, updates);
+    await this.syncFleetAvailabilityForTripStatus(tripId, payload.targetStatus);
   }
 
   async completeTrip(tripId: string): Promise<void> {

@@ -31,6 +31,7 @@ import { TransactionsTableComponent, CarryoverBalance } from '../../shared/ui-ki
 import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.directive';
 import { ProofModalComponent } from '../../shared/ui-kit/proof-modal/proof-modal.component';
 import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/currency-field.component';
+import { REVIEW_CATEGORIES } from '../../shared/components/flag-review-modal.component';
 
 @Component({
   selector: 'app-trip-details',
@@ -368,7 +369,7 @@ import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/curre
               <div class="w-10 h-10 rounded-xl bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center flex-shrink-0 shadow-2xs">
                 <span class="material-symbols-outlined text-[24px]">rate_review</span>
               </div>
-              <div class="space-y-1">
+              <div class="space-y-1.5">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-xs font-bold uppercase tracking-wider text-rose-900">Trip Flagged For Review</span>
                   <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 uppercase">Action Required</span>
@@ -376,6 +377,14 @@ import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/curre
                 <p class="text-sm font-semibold text-slate-900 leading-relaxed whitespace-pre-wrap">
                   {{ trip()?.reviewReason || 'Discrepancy detected in trip record. Please audit before finalizing liquidation.' }}
                 </p>
+
+                <!-- Discrepancy Category Badges -->
+                <div *ngIf="trip()?.reviewCategories && (trip()?.reviewCategories?.length || 0) > 0" class="flex flex-wrap gap-1.5 pt-0.5">
+                  <span *ngFor="let cat of trip()?.reviewCategories" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white border border-rose-200 text-rose-700 shadow-2xs">
+                    🏷 {{ cat }}
+                  </span>
+                </div>
+
                 <div class="flex items-center gap-4 text-xs text-slate-500 pt-1 flex-wrap">
                   <span *ngIf="trip()?.reviewedBy" class="flex items-center gap-1">
                     <span class="material-symbols-outlined text-[15px] text-slate-400">person</span>
@@ -389,14 +398,23 @@ import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/curre
               </div>
             </div>
 
-            <!-- Resolve Action Button -->
+            <!-- Resolve Action Button (Role Gated: OWNER, BILLING, AUDITOR) -->
             <button
+              *ngIf="authStore.canResolveReview()"
               (click)="openResolveReviewModal()"
               type="button"
-              class="btn-primary flex items-center gap-1.5 text-xs px-4 py-2 bg-rose-600 hover:bg-rose-700 border-rose-600 text-white font-semibold rounded-xl transition-all self-start sm:self-auto flex-shrink-0 shadow-xs">
+              class="btn-primary flex items-center gap-1.5 text-xs px-4 py-2 bg-rose-600 hover:bg-rose-700 border-rose-600 text-white font-semibold rounded-xl transition-all self-start sm:self-auto flex-shrink-0 shadow-xs cursor-pointer">
               <span class="material-symbols-outlined text-[16px]">task_alt</span>
               <span>Mark as Resolved</span>
             </button>
+
+            <!-- Unauthorized Warning if not permitted to resolve -->
+            <div
+              *ngIf="!authStore.canResolveReview()"
+              class="px-3 py-1.5 rounded-xl bg-rose-100/70 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-1.5 self-start sm:self-auto flex-shrink-0">
+              <span class="material-symbols-outlined text-[16px]">lock</span>
+              <span>Resolution restricted to Billing, Auditor, or Owner</span>
+            </div>
           </div>
         </div>
 
@@ -758,6 +776,79 @@ import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/curre
               (entryDeleted)="onCOHEntryDeleted($event)"
             />
 
+          </div>
+
+          <!-- ── AUDIT & REVIEW TRAIL ──────────────────────────────────────── -->
+          <div *ngIf="(trip()?.reviewHistory && (trip()?.reviewHistory?.length || 0) > 0) || trip()?.status === 'FOR_REVIEW' || trip()?.isResolved" class="card p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[20px] text-slate-500">history_edu</span>
+                <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Audit &amp; Review History</h2>
+              </div>
+              <span class="badge text-[10px] font-bold" [ngClass]="trip()?.status === 'FOR_REVIEW' ? 'badge-rose' : 'badge-emerald'">
+                {{ trip()?.status === 'FOR_REVIEW' ? 'Action Required' : 'Audit Cleared' }}
+              </span>
+            </div>
+
+            <!-- List of review logs -->
+            <div class="space-y-3">
+              <!-- Active review pending resolution (if currently FOR_REVIEW) -->
+              <div *ngIf="trip()?.status === 'FOR_REVIEW'" class="p-4 rounded-xl border border-rose-200 bg-rose-50/50 space-y-2">
+                <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+                    <strong class="text-rose-900 font-bold uppercase tracking-wider text-[11px]">Under Review (Pending Resolution)</strong>
+                  </div>
+                  <span class="text-slate-500 text-[11px]">{{ trip()?.reviewedAt | appDate }}</span>
+                </div>
+                <p class="text-xs text-slate-800 font-medium whitespace-pre-wrap">{{ trip()?.reviewReason }}</p>
+                <div *ngIf="trip()?.reviewCategories && (trip()?.reviewCategories?.length || 0) > 0" class="flex flex-wrap gap-1.5 pt-0.5">
+                  <span *ngFor="let cat of trip()?.reviewCategories" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-white border border-rose-200 text-rose-700">
+                    🏷 {{ cat }}
+                  </span>
+                </div>
+                <div class="text-[11px] text-slate-500 pt-0.5">
+                  Flagged by: <strong class="text-slate-700">{{ trip()?.reviewedBy || 'Staff' }}</strong>
+                </div>
+              </div>
+
+              <!-- Historical entries from reviewHistory -->
+              <div *ngFor="let log of (trip()?.reviewHistory || [])" class="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5 shadow-2xs">
+                <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <strong class="text-slate-800 font-bold text-[11px]">Audit Review Resolved</strong>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                      ➔ {{ log.resolvedStatus || 'RESOLVED' }}
+                    </span>
+                  </div>
+                  <span class="text-slate-400 text-[11px]">{{ log.resolvedAt | appDate }}</span>
+                </div>
+
+                <!-- Discrepancy & categories -->
+                <div class="text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100 space-y-1">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Flagged Discrepancy</span>
+                  <p class="text-slate-700 font-medium">{{ log.reason }}</p>
+                  <div *ngIf="log.categories && log.categories.length > 0" class="flex flex-wrap gap-1 pt-1">
+                    <span *ngFor="let c of log.categories" class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-rose-50 border border-rose-200 text-rose-700">
+                      {{ c }}
+                    </span>
+                  </div>
+                  <div class="text-[10px] text-slate-400 pt-0.5">
+                    Flagged by {{ log.flaggedBy }} on {{ log.flaggedAt | appDate }}
+                  </div>
+                </div>
+
+                <!-- Resolution Notes -->
+                <div class="text-xs bg-emerald-50/60 p-2.5 rounded-lg border border-emerald-100 space-y-1">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">Resolution &amp; Corrective Action</span>
+                  <p class="text-slate-800 font-medium whitespace-pre-wrap">{{ log.resolutionNotes }}</p>
+                  <div class="text-[10px] text-emerald-700 pt-0.5">
+                    Resolved by <strong>{{ log.resolvedBy }}</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
         </div>
@@ -1423,25 +1514,48 @@ import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/curre
                 </div>
               </div>
 
-              <!-- Message box for FOR_REVIEW -->
-              <div *ngIf="pendingNewStatus() === 'FOR_REVIEW'" class="space-y-2">
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Reason for Review / Items to Check <span class="text-rose-500">*</span>
-                </label>
-                <textarea
-                  [(ngModel)]="reviewReasonInput"
-                  rows="3"
-                  placeholder="e.g. Discrepancy between physical diesel receipt and logged amount; missing tonnage confirmation ticket; helper salary requires re-verification..."
-                  class="form-input w-full text-xs placeholder:text-slate-400 leading-relaxed"></textarea>
-
-                <div *ngIf="reviewReasonError()" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-[16px]">error</span>
-                  <span>{{ reviewReasonError() }}</span>
+              <!-- Category checklist & Message box for FOR_REVIEW -->
+              <div *ngIf="pendingNewStatus() === 'FOR_REVIEW'" class="space-y-3">
+                <div class="space-y-1.5">
+                  <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Discrepancy Category Tags
+                  </label>
+                  <div class="grid grid-cols-2 gap-2">
+                    <label *ngFor="let cat of reviewCategoriesList"
+                           [class.bg-rose-50]="selectedReviewCategories.includes(cat)"
+                           [class.border-rose-300]="selectedReviewCategories.includes(cat)"
+                           [class.text-rose-900]="selectedReviewCategories.includes(cat)"
+                           class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition-all select-none">
+                      <input
+                        type="checkbox"
+                        [checked]="selectedReviewCategories.includes(cat)"
+                        (change)="toggleReviewCategory(cat)"
+                        class="w-3.5 h-3.5 rounded text-rose-600 focus:ring-rose-500 border-slate-300 cursor-pointer"
+                      />
+                      <span class="text-[11px] font-medium leading-tight">{{ cat }}</span>
+                    </label>
+                  </div>
                 </div>
 
-                <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
-                  <span>Logged by: <strong class="text-slate-600">{{ authStore.currentUser()?.name || 'Administrator' }}</strong></span>
-                  <span class="text-rose-500 font-semibold">Required</span>
+                <div class="space-y-1.5">
+                  <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Reason for Review / Items to Check <span class="text-rose-500">*</span>
+                  </label>
+                  <textarea
+                    [(ngModel)]="reviewReasonInput"
+                    rows="3"
+                    placeholder="e.g. Discrepancy between physical diesel receipt and logged amount; missing tonnage confirmation ticket; helper salary requires re-verification..."
+                    class="form-input w-full text-xs placeholder:text-slate-400 leading-relaxed"></textarea>
+
+                  <div *ngIf="reviewReasonError()" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-[16px]">error</span>
+                    <span>{{ reviewReasonError() }}</span>
+                  </div>
+
+                  <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+                    <span>Logged by: <strong class="text-slate-600">{{ authStore.currentUser()?.name || 'Administrator' }}</strong></span>
+                    <span class="text-rose-500 font-semibold">Required</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1497,15 +1611,41 @@ import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/curre
                   <option value="COMPLETED">Completed</option>
                 </select>
               </div>
+
+              <!-- Mandatory Resolution Notes -->
+              <div class="space-y-1.5">
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Resolution Notes &amp; Corrective Action <span class="text-rose-500">*</span>
+                </label>
+                <textarea
+                  [(ngModel)]="resolutionNotesInput"
+                  rows="3"
+                  placeholder="Detail how the discrepancy was audited and resolved (e.g. scale ticket re-verified with Cargill, missing fuel receipt provided, adjusted rate approved)..."
+                  class="form-input w-full text-xs placeholder:text-slate-400 leading-relaxed"></textarea>
+
+                <div *ngIf="resolutionNotesError()" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[16px]">error</span>
+                  <span>{{ resolutionNotesError() }}</span>
+                </div>
+
+                <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+                  <span>Resolved by: <strong class="text-slate-600">{{ authStore.currentUser()?.name || 'Authorized Staff' }}</strong></span>
+                  <span class="text-rose-500 font-semibold">Strictly Required</span>
+                </div>
+              </div>
             </div>
 
             <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
               <button (click)="closeResolveReviewModal()" type="button" class="btn-secondary text-xs px-4 py-2 cursor-pointer">
                 Cancel
               </button>
-              <button (click)="confirmResolveReview()" type="button" class="btn-primary text-xs px-5 py-2 cursor-pointer bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white font-semibold rounded-xl transition-colors flex items-center gap-1.5 shadow-2xs">
+              <button
+                (click)="confirmResolveReview()"
+                [disabled]="!resolutionNotesInput.trim()"
+                type="button"
+                class="btn-primary text-xs px-5 py-2 cursor-pointer bg-emerald-600 hover:bg-emerald-700 border-emerald-600 disabled:opacity-50 text-white font-semibold rounded-xl transition-colors flex items-center gap-1.5 shadow-2xs">
                 <span class="material-symbols-outlined text-[16px]">check</span>
-                <span>Confirm & Mark as Resolved</span>
+                <span>Confirm &amp; Mark as Resolved</span>
               </button>
             </div>
 
@@ -1818,7 +1958,7 @@ export class TripDetailsComponent implements OnInit {
     }
   }
 
-  confirmStatusChange() {
+  async confirmStatusChange() {
     const nextStatus = this.pendingNewStatus();
     if (!nextStatus) return;
 
@@ -1830,13 +1970,14 @@ export class TripDetailsComponent implements OnInit {
       }
 
       const reviewer = this.authStore.currentUser()?.name || 'Administrator';
-      const now = new Date().toISOString();
-      this.onStatusChange('FOR_REVIEW', {
-        reviewReason: reason,
-        reviewedBy: reviewer,
-        reviewedAt: now,
-        isResolved: false
-      });
+      const targetTrip = this.trip();
+      if (targetTrip) {
+        await this.dispatchStore.flagTripForReview(targetTrip.id, {
+          reason,
+          categories: [...this.selectedReviewCategories],
+          flaggedBy: reviewer
+        });
+      }
       this.closeStatusChangeModal();
       return;
     }
@@ -1849,26 +1990,49 @@ export class TripDetailsComponent implements OnInit {
     this.showStatusChangeModal.set(false);
     this.pendingNewStatus.set(null);
     this.reviewReasonInput = '';
+    this.selectedReviewCategories = [];
     this.reviewReasonError.set('');
   }
 
   openResolveReviewModal() {
+    if (!this.authStore.canResolveReview()) return;
     this.resolveTargetStatus = 'PENDING_LIQUIDATION';
+    this.resolutionNotesInput = '';
+    this.resolutionNotesError.set('');
     this.showResolveModal.set(true);
   }
 
   closeResolveReviewModal() {
     this.showResolveModal.set(false);
+    this.resolutionNotesInput = '';
+    this.resolutionNotesError.set('');
   }
 
-  confirmResolveReview() {
+  async confirmResolveReview() {
+    const notes = this.resolutionNotesInput.trim();
+    if (!notes) {
+      this.resolutionNotesError.set('Resolution notes are mandatory before marking as resolved.');
+      return;
+    }
+
     const target = this.resolveTargetStatus;
     const t = this.trip();
     if (t) {
-      this.onStatusChange(target, {
-        isResolved: true
+      const resolver = this.authStore.currentUser()?.name || 'Authorized Staff';
+      await this.dispatchStore.resolveTripReview(t.id, {
+        resolutionNotes: notes,
+        resolvedBy: resolver,
+        targetStatus: target
       });
       this.closeResolveReviewModal();
+    }
+  }
+
+  toggleReviewCategory(category: string) {
+    if (this.selectedReviewCategories.includes(category)) {
+      this.selectedReviewCategories = this.selectedReviewCategories.filter(c => c !== category);
+    } else {
+      this.selectedReviewCategories.push(category);
     }
   }
 
@@ -2009,10 +2173,14 @@ export class TripDetailsComponent implements OnInit {
   showPrevBalanceModal = signal<boolean>(false);
   showStatusChangeModal = signal<boolean>(false);
   pendingNewStatus = signal<TripStatus | null>(null);
+  readonly reviewCategoriesList = REVIEW_CATEGORIES;
+  selectedReviewCategories: string[] = [];
   reviewReasonInput = '';
   reviewReasonError = signal<string>('');
   showResolveModal = signal<boolean>(false);
   resolveTargetStatus: TripStatus = 'PENDING_LIQUIDATION';
+  resolutionNotesInput = '';
+  resolutionNotesError = signal<string>('');
   showCompleteTripModal = signal<boolean>(false);
   
   // Unified Proof Modal state

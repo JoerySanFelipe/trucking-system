@@ -9,6 +9,7 @@ import { FilterCardComponent } from '../../shared/ui-kit/filter-card/filter-card
 import { ToolbarComponent } from '../../shared/ui-kit/toolbar/toolbar.component';
 import { StatusBadgeComponent } from '../../shared/ui-kit/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../shared/ui-kit/empty-state/empty-state.component';
+import { FlagReviewModalComponent } from '../../shared/components/flag-review-modal.component';
 import { AppDatePipe } from '../../core/utils/date-formatter';
 import { ReportExportService } from '../../core/services/report-export.service';
 
@@ -23,6 +24,7 @@ import { ReportExportService } from '../../core/services/report-export.service';
     ToolbarComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
+    FlagReviewModalComponent,
     AppDatePipe
   ],
   template: `
@@ -346,18 +348,30 @@ import { ReportExportService } from '../../core/services/report-export.service';
                   </div>
                 </td>
 
-                <!-- Col 8: Status -->
-                <td class="text-left whitespace-nowrap min-w-[100px]">
-                  <div class="flex flex-col items-start gap-1">
-                    <app-status-badge [status]="trip.status"></app-status-badge>
-                    <span *ngIf="trip.status === 'FOR_REVIEW' && trip.reviewReason"
-                          [title]="trip.reviewReason"
-                          class="text-[10px] text-rose-600 font-semibold max-w-[140px] truncate block">
-                      ⚠ {{ trip.reviewReason }}
-                    </span>
-                    <span *ngIf="isOverdue(trip)" class="badge badge-danger text-[9px] font-bold uppercase tracking-wider">
-                      Priority (>48h)
-                    </span>
+                <!-- Col 8: Status & Quick Review Action -->
+                <td class="text-left whitespace-nowrap min-w-[120px]">
+                  <div class="flex items-center justify-between gap-1.5">
+                    <div class="flex flex-col items-start gap-1 min-w-0">
+                      <app-status-badge [status]="trip.status"></app-status-badge>
+                      <span *ngIf="trip.status === 'FOR_REVIEW' && trip.reviewReason"
+                            [title]="trip.reviewReason"
+                            class="text-[10px] text-rose-600 font-semibold max-w-[140px] truncate block">
+                        ⚠ {{ trip.reviewReason }}
+                      </span>
+                      <span *ngIf="isOverdue(trip)" class="badge badge-danger text-[9px] font-bold uppercase tracking-wider">
+                        Priority (>48h)
+                      </span>
+                    </div>
+
+                    <!-- Quick Flag Button -->
+                    <button
+                      *ngIf="trip.status !== 'FOR_REVIEW'"
+                      type="button"
+                      (click)="$event.stopPropagation(); openFlagModal(trip)"
+                      title="Flag Trip for Review"
+                      class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer flex-shrink-0">
+                      <span class="material-symbols-outlined text-[16px]">flag</span>
+                    </button>
                   </div>
                 </td>
 
@@ -379,6 +393,13 @@ import { ReportExportService } from '../../core/services/report-export.service';
         </div>
       </div>
 
+      <!-- Quick Flag For Review Modal -->
+      <app-flag-review-modal
+        [isOpen]="isFlagModalOpen()"
+        [trip]="selectedTripToFlag()"
+        (closed)="closeFlagModal()">
+      </app-flag-review-modal>
+
     </div>
   `
 })
@@ -386,6 +407,19 @@ export class TripsComponent {
   dispatchStore = inject(DispatchStore);
   fleetStore = inject(FleetStore);
   private reportExportService = inject(ReportExportService);
+
+  isFlagModalOpen = signal<boolean>(false);
+  selectedTripToFlag = signal<TripDispatch | null>(null);
+
+  openFlagModal(trip: TripDispatch) {
+    this.selectedTripToFlag.set(trip);
+    this.isFlagModalOpen.set(true);
+  }
+
+  closeFlagModal() {
+    this.isFlagModalOpen.set(false);
+    this.selectedTripToFlag.set(null);
+  }
 
   statusFilters = [
     { label: 'All Ongoing', value: 'ALL' },
