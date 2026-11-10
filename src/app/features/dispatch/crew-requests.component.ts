@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { TmsService } from '../../core/services/tms.service';
 import { RateCalculatorService } from '../../core/services/rate-calculator.service';
+import { RatesStore } from '../../core/application/stores/rates.store';
 import { RateType, RouteTag, PendingDriverSubmission } from '../../core/models/tms.models';
 
 @Component({
@@ -289,6 +290,7 @@ import { RateType, RouteTag, PendingDriverSubmission } from '../../core/models/t
 export class CrewRequestsComponent implements OnInit {
   tmsService = inject(TmsService);
   rateCalcService = inject(RateCalculatorService);
+  ratesStore = inject(RatesStore);
   router = inject(Router);
 
   fleet = this.tmsService.fleet;
@@ -389,29 +391,33 @@ export class CrewRequestsComponent implements OnInit {
 
   onOriginSelect() {
     this.origin = this.selectedOriginPreset !== 'CUSTOM' ? this.selectedOriginPreset : '';
+    this.lookupRouteAndRates();
   }
 
   onDestinationSelect() {
     this.destination = this.selectedDestinationPreset !== 'CUSTOM' ? this.selectedDestinationPreset : '';
+    this.lookupRouteAndRates();
+  }
 
+  lookupRouteAndRates() {
     if (this.destination.includes('Manila') || this.destination.includes('Port')) {
       this.routeTag = 'BACKLOAD';
     } else {
       this.routeTag = 'FRONTLOAD';
     }
 
-    if (this.origin === 'Subic Port' && this.destination === 'Cargill Pulilan Feeds Mill') {
-      this.rateType = 'PER_TON';
-      this.truckRate = 1100;
-    } else if (this.origin.includes('Pulilan') && this.destination.includes('Iloilo')) {
-      this.rateType = 'FLAT_RATE';
-      this.truckRate = 144000;
-    } else if (this.origin.includes('Iloilo') && this.destination.includes('Manila')) {
-      this.rateType = 'FLAT_RATE';
-      this.truckRate = 95500;
+    const matched = this.ratesStore.findRoute(this.origin, this.destination);
+    if (matched) {
+      this.rateType = matched.rateType;
+      this.truckRate = matched.baseRate;
+      this.routeTag = matched.routeTag;
+      if (matched.driverSalary && matched.driverSalary > 0) {
+        this.driverSalary = matched.driverSalary;
+      }
+      this.helperSalary = 0;
+    } else {
+      this.autoCalcSalaries();
     }
-
-    this.autoCalcSalaries();
   }
 
   autoCalcSalaries() {

@@ -6,3 +6,4 @@ export * from './reconciliation.models';
 export * from './audit.models';
 export * from './payroll.models';
 export * from './user.models';
+export * from './rate.models';

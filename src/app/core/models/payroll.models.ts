@@ -5,6 +5,8 @@ export type PayoutChannel = 'GCASH' | 'BANK_TRANSFER' | 'CASH';
 
 export type PayrollPayoutStatus = 'PENDING' | 'PAID' | 'NO_EARNINGS';
 
+export type CompensationType = 'PER_TRIP' | 'DAILY_RATE';
+
 export interface TripPayItem {
   tripId: string;
   tripNumber?: number;
@@ -22,9 +24,17 @@ export interface CrewPayrollSummary {
   crewName: string;
   role: CrewRole;
   phone?: string;
+  compensationType: CompensationType;
+  // Drivers:
   completedTripsCount: number;
   trips: TripPayItem[];
-  grossTripPay: number;
+  // Helpers:
+  dailyRate?: number;
+  daysWorked?: number;
+  payoutDayOfMonth?: number;
+  payoutSchedule?: string;
+  // Shared financial figures:
+  grossTripPay: number; // For driver: sum of completed trip pay. For helper: dailyRate * daysWorked
   outstandingCA: number;
   approvedDeduction: number;
   netPayable: number;

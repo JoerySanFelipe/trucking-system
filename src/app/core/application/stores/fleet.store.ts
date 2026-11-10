@@ -109,6 +109,9 @@ export class FleetStore {
         ...c,
         contactNumber: c.contactNumber || c.phone || '',
         phone: c.contactNumber || c.phone || '',
+        dailyRate: c.dailyRate !== undefined ? Number(c.dailyRate) : undefined,
+        payoutDayOfMonth: c.payoutDayOfMonth !== undefined ? Number(c.payoutDayOfMonth) : undefined,
+        payoutSchedule: c.payoutSchedule || undefined,
         createdAt: c.createdAt || new Date().toISOString(),
         updatedAt: c.updatedAt || new Date().toISOString(),
         cashAdvances: c.cashAdvances || [],
@@ -260,6 +263,9 @@ export class FleetStore {
       phone: member.contactNumber || member.phone || '',
       email: member.email || '',
       password: member.password || '',
+      ...(member.dailyRate !== undefined && member.dailyRate !== null ? { dailyRate: Number(member.dailyRate) } : {}),
+      ...(member.payoutDayOfMonth !== undefined && member.payoutDayOfMonth !== null ? { payoutDayOfMonth: Number(member.payoutDayOfMonth) } : {}),
+      ...(member.payoutSchedule ? { payoutSchedule: member.payoutSchedule } : {}),
       createdAt: member.createdAt || now,
       updatedAt: now,
       cashAdvances: member.cashAdvances || [],
@@ -277,6 +283,8 @@ export class FleetStore {
       ...partial,
       ...(partial.contactNumber ? { phone: partial.contactNumber } : {}),
       ...(partial.phone ? { contactNumber: partial.phone } : {}),
+      ...(partial.dailyRate !== undefined ? { dailyRate: Number(partial.dailyRate) || 0 } : {}),
+      ...(partial.payoutDayOfMonth !== undefined ? { payoutDayOfMonth: Number(partial.payoutDayOfMonth) || 20 } : {}),
       updatedAt: now
     };
 

@@ -208,6 +208,19 @@ interface NavItem {
           <span *ngIf="isCollapsed()" class="tooltip-text">Fleet</span>
         </a>
 
+        <!-- Rates & Routes -->
+        <a *ngIf="authStore.hasPermission('rates')"
+           routerLink="/rates"
+           routerLinkActive="active"
+           (click)="closeMobileMenu()"
+           class="nav-item group tooltip-trigger">
+          <div class="flex-shrink-0 w-5 h-5 flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px] transition-transform duration-150 group-hover:scale-110">alt_route</span>
+          </div>
+          <span *ngIf="!isCollapsed()" class="ml-2.5 text-sm font-medium truncate animate-fade-in">Rates &amp; Routes</span>
+          <span *ngIf="isCollapsed()" class="tooltip-text">Rates &amp; Routes</span>
+        </a>
+
         <!-- Reports -->
         <a *ngIf="authStore.hasPermission('reports')"
            routerLink="/reports"
@@ -356,6 +369,7 @@ export class SidebarComponent {
 
   hasAnyManagementPermission(): boolean {
     return this.authStore.hasPermission('fleet') ||
+           this.authStore.hasPermission('rates') ||
            this.authStore.hasPermission('reports');
   }
 

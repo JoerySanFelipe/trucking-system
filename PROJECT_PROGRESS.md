@@ -52,13 +52,38 @@
 | **Printed Billings** | `/printed-billing` | [printed-billing.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/billing/printed-billing.component.ts) |  ✅ Active  | Finalized immutable statements, payment ledger recording, printout generation, balance tracking                                                                                                                         |
 | **Reconciliation**   | `/reconciliation-workspace` | [reconciliation-workspace.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/reconciliation/reconciliation-workspace.component.ts) | ✅ Active | Bi-directional cross-matching engine (Porbido SOA vs Cargill statement), 4 discrepancy states, audit-locked resolution                                                                                                 |
 | **Fleet Directory**  | `/fleet`           | [fleet.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/fleet/fleet.component.ts)                     | ✅ Complete | Fleet trucks directory (`CCK 5273`, etc.) & driver roster management                                                                                                                                                   |
-| **Payroll & Settlement** | `/payroll` | [payroll.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/payroll/payroll.component.ts) | ✅ Complete | Driver & Helper trip earnings aggregation, Cash Advance (Bale) ledger, manual deduction engine, multi-channel payout settlement (GCash/Bank/Cash), 1-click printable PDF payslips with dual signatures |
+| **Rates & Routes Matrix** | `/rates`       | [rates.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/rates/rates.component.ts)                     | ✅ Complete | Centralized hauling tariffs & driver trip salary matrix, origin/destination presets, Firestore persistence, auto-population                                                                                              |
+| **Payroll & Settlement** | `/payroll` | [payroll.component.ts](file:///c:/kudecode/porbido-trucking/src/app/features/payroll/payroll.component.ts) | ✅ Complete | Driver trip compensation + Helper continuous daily wage (`dailyRate` × active days, straight/walang off), Cash Advance (Bale) deduction, payout settlement with A6 voucher PDF receipt export |
 | **Core Services**    | N/A                | `src/app/core/services/`                                                                                                 |  ✅ Active  | `TMSService` (Signals state), `FirebaseService`, `RateCalculatorService`                                                                                                                                               |
 | **Shared Layout**    | N/A                | `src/app/shared/components/`                                                                                             |  ✅ Active  | [header.component.ts](file:///c:/kudecode/porbido-trucking/src/app/shared/components/header.component.ts), [sidebar.component.ts](file:///c:/kudecode/porbido-trucking/src/app/shared/components/sidebar.component.ts) |
 
 ---
 
 ## 📝 Change Log & Activity History
+
+### [2026-11-10] 🚚 DRIVER TRIP-RATE & HELPER DAILY-WAGE OVERHAUL + CENTRALIZED RATES MATRIX
+
+**Scope**: Across `src/app/core/models/rate.models.ts`, `src/app/core/models/payroll.models.ts`, `src/app/core/models/fleet.models.ts`, `src/app/core/application/stores/rates.store.ts`, `src/app/core/application/stores/fleet.store.ts`, `src/app/core/application/stores/auth.store.ts`, `src/app/features/rates/rates.component.ts`, `src/app/features/fleet/fleet.component.ts`, `src/app/features/payroll/payroll.component.ts`, `src/app/features/dispatch/post-dispatch.component.ts`, `src/app/features/dispatch/crew-requests.component.ts`, `src/app/features/trips/trip-details.component.ts`, `src/app/core/infrastructure/export/payslip-pdf.builder.ts`, `src/app/shared/components/sidebar.component.ts`, and `src/app/app.routes.ts`:
+- **Centralized Routes & Rates Matrix (`/rates`)**:
+  - Built dedicated page and store (`RatesStore`) connecting to Cloud Firestore collection `'routes'` with automatic fallback seeding of master Cargill routes:
+    - `Subic Port → Cargill Pulilan Feeds Mill`: ₱1,100.00/ton, ₱2,500.00 standard driver trip pay.
+    - `Cargill Pulilan Feeds Mill → Cargill Iloilo Facility`: ₱144,000.00 Flat rate, ₱15,000.00 driver trip pay.
+    - `Cargill Iloilo Facility → Manila Container Terminal`: ₱95,500.00 Flat rate, ₱10,000.00 driver trip pay.
+  - Full CRUD operations with teleported Add/Edit modal, active route toggle, classification filters (Frontload/Backload), and search.
+  - Linked to Sidebar under Management Group with RBAC permission control (`rates` permission).
+- **Helper Fixed Daily Wage & Payout Schedule System**:
+  - Helpers in Porbido TMS operate on a continuous, daily wage model (straight duty without off) with custom rates per profile (e.g. ₱450, ₱500/day).
+  - Added `dailyRate`, `payoutDayOfMonth` (e.g. 15th, 20th), and `payoutSchedule` fields to `CrewMember` in `FleetStore` and Firestore `'crew'` collection.
+  - Added dedicated Helper Compensation configuration box in Fleet Hub crew modal.
+- **Overhauled Driver & Helper Payroll Hub (`/payroll`)**:
+  - **Drivers**: Compensation calculated per completed trip based on the specific route's `driverSalary`.
+  - **Helpers**: Compensation calculated via `dailyRate × daysActiveInPeriod` (e.g. 15 or 30 days).
+  - Main Ledger Table displays customized "Basis in Cut-off" (Trips for Drivers, Active Days for Helpers) and schedule tags.
+  - Settlement Modal dynamically adjusts: Drivers see itemized completed trips in cut-off; Helpers see editable days count and daily rate multiplier with live gross and net calculation.
+  - Payslip PDF Builder: Generates A6 official company & crew slips tailored for Drivers (trip items) and Helpers (daily wage breakdown: Days Active @ ₱/day).
+- **Dispatch & Trip Details Decoupling**:
+  - In `PostDispatchComponent` and `CrewRequestsComponent`: Origin/Destination selection auto-fetches standard customer freight tariff and driver trip pay from `RatesStore`.
+  - In `TripDetailsComponent`: Separated helper daily payroll from single-trip physical Cash-on-Hand calculations, removing artificial payroll deductions from single-trip physical cash balance.
 
 ### [2026-11-08] 🔐 4-DIGIT PIN AUTH HUB, RBAC PERMISSIONS GUARD & FOR REVIEW AUDIT WORKFLOW
 

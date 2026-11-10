@@ -24,6 +24,7 @@ export const APP_MODULE_PERMISSIONS: AppModulePermission[] = [
 
   // Management
   { id: 'fleet', label: 'Fleet Management', path: '/fleet', category: 'MANAGEMENT', description: 'Manage 10-wheeler trucks, crew rosters, and maintenance' },
+  { id: 'rates', label: 'Route & Rates Matrix', path: '/rates', category: 'MANAGEMENT', description: 'Configure customer freight rates and driver trip salaries' },
   { id: 'reports', label: 'Reports & Analytics', path: '/reports', category: 'MANAGEMENT', description: 'Export business intelligence and financial summaries' },
 
   // System

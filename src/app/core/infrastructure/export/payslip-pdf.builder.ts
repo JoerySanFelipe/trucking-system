@@ -126,24 +126,39 @@ export class PayslipPdfBuilder {
     doc.setTextColor(22, 163, 74);
     doc.text(`Status: PAID & SETTLED`, pageWidth - margin - 2.5, metaY + 11, { align: 'right' });
 
-    // 3. Itemized Trips Table (Receipt Density)
+    // 3. Itemized Compensation Table (Receipt Density)
     const tableY = metaY + metaH + 2;
-    const tableBody = crew.trips.map((t, idx) => [
-      String(idx + 1),
-      `TLO #${t.tloNumber}\n${t.deliveredDate || t.dispatchedDate || '—'}`,
-      `${t.origin} ➔ ${t.destination}\n${t.plateNumber || 'CCK 5273'}`,
-      `P ${t.rate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-    ]);
+    let tableHeaders = [['#', 'TLO / Date', 'Route / Truck', 'Trip Pay']];
+    let tableBody: string[][] = [];
 
-    // Fallback if direct adjustment/allowance
-    if (tableBody.length === 0) {
-      tableBody.push(['1', `Direct Entry\n${options.payoutDate}`, 'Operational Trip Compensation\n—', `P ${crew.grossTripPay.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]);
+    if (crew.role === 'Helper') {
+      tableHeaders = [['#', 'Payroll Period', 'Daily Rate & Days Active', 'Gross Pay']];
+      const days = crew.daysWorked || 15;
+      const rate = crew.dailyRate || 500;
+      tableBody = [[
+        '1',
+        `Helper Daily Wage\n${options.periodLabel}`,
+        `${days} Days Active @ P ${rate.toLocaleString('en-US', { minimumFractionDigits: 2 })}/day\nContinuous Duty (No Off)`,
+        `P ${crew.grossTripPay.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      ]];
+    } else {
+      tableBody = crew.trips.map((t, idx) => [
+        String(idx + 1),
+        `TLO #${t.tloNumber}\n${t.deliveredDate || t.dispatchedDate || '—'}`,
+        `${t.origin} ➔ ${t.destination}\n${t.plateNumber || 'CCK 5273'}`,
+        `P ${t.rate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      ]);
+
+      // Fallback if direct adjustment/allowance
+      if (tableBody.length === 0) {
+        tableBody.push(['1', `Direct Entry\n${options.payoutDate}`, 'Operational Trip Compensation\n—', `P ${crew.grossTripPay.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]);
+      }
     }
 
     autoTable(doc, {
       startY: tableY,
       margin: { left: margin, right: margin },
-      head: [['#', 'TLO / Date', 'Route / Truck', 'Trip Pay']],
+      head: tableHeaders,
       body: tableBody,
       theme: 'grid',
       styles: {

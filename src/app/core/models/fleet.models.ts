@@ -83,6 +83,11 @@ export interface CrewMember {
   cashAdvances?: CashAdvanceRecord[];
   salaries?: CrewSalaryRecord[];
 
+  // Helper Compensation (Fixed Per Day & Payout Schedule)
+  dailyRate?: number;            // e.g. 450.00 (fixed arawan rate for helper)
+  payoutDayOfMonth?: number;     // e.g. 15, 20, 30 (day of month when helper receives salary)
+  payoutSchedule?: '15TH' | '20TH' | 'END_OF_MONTH' | 'SEMI_MONTHLY' | 'CUSTOM';
+
   // Cash-on-Hand Running Balance (Driver Custodian)
   currentCOHBalance?: number; // e.g. 1250.00 (Surplus) or -800.00 (Shortage)
   cohBalanceType?: 'OVERAGE' | 'SHORTAGE' | 'BALANCED';

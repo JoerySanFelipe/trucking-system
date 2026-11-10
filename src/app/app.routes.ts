@@ -35,6 +35,7 @@ export const routes: Routes = [
   { path: 'billings', canActivate: [permissionGuard], loadComponent: () => import('./features/sales/sales-kanban.component').then(m => m.SalesKanbanComponent) },
   { path: 'reconciliation', canActivate: [permissionGuard], loadComponent: () => import('./features/sales/reconciliation.component').then(m => m.ReconciliationComponent) },
   { path: 'fleet', canActivate: [permissionGuard], loadComponent: () => import('./features/fleet/fleet.component').then(m => m.FleetComponent) },
+  { path: 'rates', canActivate: [permissionGuard], loadComponent: () => import('./features/rates/rates.component').then(m => m.RatesComponent) },
   { path: 'payroll', canActivate: [permissionGuard], loadComponent: () => import('./features/payroll/payroll.component').then(m => m.PayrollComponent) },
   { path: 'reports', canActivate: [permissionGuard], loadComponent: () => import('./features/reports/reports.component').then(m => m.ReportsComponent) },
   { path: 'audit', canActivate: [permissionGuard], loadComponent: () => import('./features/audit/audit-log.component').then(m => m.AuditLogComponent) },

@@ -576,8 +576,14 @@ import { REVIEW_CATEGORIES } from '../../shared/components/flag-review-modal.com
                     <span class="material-symbols-outlined text-[20px]">partner_exchange</span>
                   </div>
                   <div>
-                    <span class="text-[10px] font-bold text-slate-400 uppercase block">Helper Salary</span>
-                    <span class="text-base font-bold text-slate-900 font-mono tabular-nums">₱{{ (trip()?.payroll?.helperSalary ?? trip()?.helperSalary ?? 0) | number:'1.2-2' }}</span>
+                    <span class="text-[10px] font-bold text-slate-400 uppercase block">Helper Compensation</span>
+                    <span *ngIf="trip()?.payroll?.helperSalary || trip()?.helperSalary" class="text-base font-bold text-slate-900 font-mono tabular-nums">
+                      ₱{{ (trip()?.payroll?.helperSalary ?? trip()?.helperSalary ?? 0) | number:'1.2-2' }}
+                    </span>
+                    <div *ngIf="!trip()?.payroll?.helperSalary && !trip()?.helperSalary" class="flex flex-col">
+                      <span class="text-xs font-semibold text-slate-700">Daily Rate (Fixed)</span>
+                      <span class="text-[10px] text-slate-400">Settled in /payroll</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1122,8 +1128,9 @@ import { REVIEW_CATEGORIES } from '../../shared/components/flag-review-modal.com
                   </div>
 
                   <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200">
-                    <span class="text-slate-600 font-medium">Helper Salary Pay</span>
-                    <span class="font-mono font-bold text-slate-900">₱{{ helperSalaryPay() | number:'1.2-2' }}</span>
+                    <span class="text-slate-600 font-medium">Helper Compensation</span>
+                    <span *ngIf="helperSalaryPay() > 0" class="font-mono font-bold text-slate-900">₱{{ helperSalaryPay() | number:'1.2-2' }}</span>
+                    <span *ngIf="helperSalaryPay() <= 0" class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Daily Wage in Payroll</span>
                   </div>
                 </div>
               </div>

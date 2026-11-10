@@ -480,6 +480,9 @@ import {
                       <span class="badge" [ngClass]="member.role === 'Driver' ? 'badge-brand' : 'badge-success'">
                         {{ member.role }}
                       </span>
+                      <span *ngIf="member.role === 'Helper' && member.dailyRate" class="text-[10px] text-emerald-700 font-mono font-bold block mt-0.5">
+                        ₱{{ member.dailyRate | number:'1.2-2' }}/day · {{ member.payoutDayOfMonth || 20 }}th
+                      </span>
                     </td>
                     <td>
                       <span class="badge" [ngClass]="member.type === 'Regular' ? 'badge-neutral' : 'badge-warning'">
@@ -734,6 +737,47 @@ import {
                 [title]="showPassword() ? 'Hide Password' : 'Show Password'">
                 <span class="material-symbols-outlined text-[18px]">{{ showPassword() ? 'visibility_off' : 'visibility' }}</span>
               </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5th Row: Helper Compensation Settings (Daily Rate & Salary Payout Schedule) -->
+        <div *ngIf="crewForm.role === 'Helper'" class="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80 space-y-3 animate-fade-in">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[18px] text-amber-700">payments</span>
+            <span class="text-xs font-bold text-amber-900 uppercase tracking-wider">Helper Compensation Settings</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="form-label text-amber-900">
+                Daily Rate (₱ / Day) <span class="text-rose-500 font-semibold">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 font-mono font-bold text-xs text-slate-400">₱</span>
+                <input
+                  type="number"
+                  [(ngModel)]="crewForm.dailyRate"
+                  name="dailyRate"
+                  min="0"
+                  step="50"
+                  placeholder="e.g. 500"
+                  class="form-input pl-7 font-mono font-semibold"
+                />
+              </div>
+              <p class="text-[10px] text-amber-800/80 mt-1 font-medium">Arawang sahod ng helper (walang off)</p>
+            </div>
+
+            <div>
+              <label class="form-label text-amber-900">
+                Salary Payout Schedule <span class="text-rose-500 font-semibold">*</span>
+              </label>
+              <select [(ngModel)]="crewForm.payoutDayOfMonth" name="payoutDayOfMonth" class="form-input bg-white font-medium">
+                <option [ngValue]="15">Every 15th of the month</option>
+                <option [ngValue]="20">Every 20th of the month</option>
+                <option [ngValue]="30">End of the month (30th/31st)</option>
+              </select>
+              <p class="text-[10px] text-amber-800/80 mt-1 font-medium">Schedule kung kailan sasahod</p>
             </div>
           </div>
         </div>
@@ -1073,6 +1117,8 @@ export class FleetComponent {
     email: string;
     password: string;
     status: CrewStatus;
+    dailyRate: number | null;
+    payoutDayOfMonth: number | null;
   } = {
     name: '',
     phone: '',
@@ -1080,7 +1126,9 @@ export class FleetComponent {
     type: 'Regular',
     email: '',
     password: '',
-    status: 'Active'
+    status: 'Active',
+    dailyRate: 500,
+    payoutDayOfMonth: 20
   };
 
   // Safe Template Extractors
@@ -1221,7 +1269,9 @@ export class FleetComponent {
       type: 'Regular',
       email: '',
       password: '',
-      status: 'Active'
+      status: 'Active',
+      dailyRate: 500,
+      payoutDayOfMonth: 20
     };
     this.showCrewModal.set(true);
   }
@@ -1242,7 +1292,9 @@ export class FleetComponent {
       type: member.type,
       email: member.email || '',
       password: member.password || '',
-      status: member.status
+      status: member.status,
+      dailyRate: member.dailyRate ?? (member.role === 'Helper' ? 500 : null),
+      payoutDayOfMonth: member.payoutDayOfMonth ?? (member.role === 'Helper' ? 20 : null)
     };
     this.showCrewModal.set(true);
   }
@@ -1367,6 +1419,15 @@ export class FleetComponent {
       return;
     }
 
+    // 6. Helper Compensation Validation
+    if (role === 'Helper') {
+      const rate = Number(this.crewForm.dailyRate);
+      if (isNaN(rate) || rate <= 0) {
+        this.crewFormError.set('Please provide a valid Daily Rate (₱/Day) for the helper.');
+        return;
+      }
+    }
+
     this.crewFormError.set('');
     this.saveStep.set('CONFIRM');
     this.pendingSaveType.set('Crew');
@@ -1450,7 +1511,9 @@ export class FleetComponent {
             type: this.crewForm.type,
             email: this.crewForm.email.trim(),
             password: this.crewForm.password,
-            status: this.crewForm.status
+            status: this.crewForm.status,
+            dailyRate: this.crewForm.role === 'Helper' ? (Number(this.crewForm.dailyRate) || 0) : undefined,
+            payoutDayOfMonth: this.crewForm.role === 'Helper' ? (Number(this.crewForm.payoutDayOfMonth) || 20) : undefined
           });
 
           // Cascade unassign if status changed to On Leave or Inactive
@@ -1466,7 +1529,9 @@ export class FleetComponent {
             type: this.crewForm.type,
             email: this.crewForm.email.trim(),
             password: this.crewForm.password,
-            status: this.crewForm.status
+            status: this.crewForm.status,
+            dailyRate: this.crewForm.role === 'Helper' ? (Number(this.crewForm.dailyRate) || 0) : undefined,
+            payoutDayOfMonth: this.crewForm.role === 'Helper' ? (Number(this.crewForm.payoutDayOfMonth) || 20) : undefined
           });
         }
       }

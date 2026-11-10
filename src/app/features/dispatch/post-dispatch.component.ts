@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { DispatchStore } from '../../core/application/stores/dispatch.store';
 import { FleetStore } from '../../core/application/stores/fleet.store';
+import { RatesStore } from '../../core/application/stores/rates.store';
 import { RateType, RouteTag, TripCostItem, CostCategory, CashTransactionItem, TransactionCategory, COHEntry, COHCategory } from '../../core/models/tms.models';
 import { FinanceCalculator } from '../../core/domain/rules/finance-calculator';
 import { ComboboxComponent } from '../../shared/ui-kit/combobox/combobox.component';
@@ -243,6 +244,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
                 placeholder="Type or select origin..."
                 [options]="originOptions()"
                 [(value)]="origin"
+                (valueChange)="onRouteChanged()"
               />
 
               <!-- Searchable Destination Combobox -->
@@ -252,6 +254,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
                 placeholder="Type or select destination..."
                 [options]="destinationOptions()"
                 [(value)]="destination"
+                (valueChange)="onRouteChanged()"
               />
             </div>
 
@@ -502,19 +505,22 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
               </div>
             </div>
 
-            <!-- Helper Salary -->
+            <!-- Helper Compensation (Daily Rate Notice) -->
             <div class="card p-4 bg-emerald-50/30 border border-emerald-200/80 flex flex-col justify-between">
               <div class="flex items-center justify-between">
-                <label class="form-label !mb-0 text-emerald-950">Helper Salary</label>
-                <span class="badge badge-success text-[10px]">Payroll</span>
+                <label class="form-label !mb-0 text-emerald-950">Helper Compensation</label>
+                <span class="badge badge-success text-[10px]">Daily Rate</span>
               </div>
               <div class="mt-2.5">
-                <app-currency-field
-                  [value]="helperSalary()"
-                  (valueChange)="helperSalary.set($event)"
-                  placeholder="0.00"
-                  inputClass="border-emerald-200 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs font-mono font-bold"
-                />
+                <div class="p-2 bg-white/80 rounded-lg border border-emerald-200 text-xs text-slate-700">
+                  <div class="font-bold text-emerald-900 flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[14px]">event_repeat</span>
+                    <span>Continuous Daily Wage</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-0.5">
+                    Helpers are paid a fixed daily rate on payroll (no per-trip deduction).
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -632,6 +638,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
 export class PostDispatchComponent implements OnInit {
   dispatchStore = inject(DispatchStore);
   fleetStore = inject(FleetStore);
+  ratesStore = inject(RatesStore);
   router = inject(Router);
 
   showSaveConfirmModal = signal<boolean>(false);
@@ -656,22 +663,24 @@ export class PostDispatchComponent implements OnInit {
     return Array.from(new Set<string>(valid));
   }
 
-  // Dynamic Self-Learning Database Options (Derived ONLY from saved Firestore trips)
+  // Dynamic Self-Learning Database Options (Derived from Rates Matrix + Saved Trips)
   clientOptions = computed<string[]>(() => {
     const saved = this.dispatchStore.trips().map(t => t.client);
     return this.extractUniqueStrings(saved);
   });
 
   originOptions = computed<string[]>(() => {
+    const fromRates = this.ratesStore.activeRoutes().map(r => r.origin);
     const saved = this.dispatchStore.trips().map(t => t.origin || t.originFrom);
-    const unique = this.extractUniqueStrings(saved);
+    const unique = this.extractUniqueStrings([...fromRates, ...saved]);
     const currentDest = (this.destination() || '').trim().toLowerCase();
     return currentDest ? unique.filter(opt => opt.trim().toLowerCase() !== currentDest) : unique;
   });
 
   destinationOptions = computed<string[]>(() => {
+    const fromRates = this.ratesStore.activeRoutes().map(r => r.destination);
     const saved = this.dispatchStore.trips().map(t => t.destination || t.destinationTo);
-    const unique = this.extractUniqueStrings(saved);
+    const unique = this.extractUniqueStrings([...fromRates, ...saved]);
     const currentOrig = (this.origin() || '').trim().toLowerCase();
     return currentOrig ? unique.filter(opt => opt.trim().toLowerCase() !== currentOrig) : unique;
   });
@@ -827,6 +836,23 @@ export class PostDispatchComponent implements OnInit {
 
   toggleCarryover() {
     this.applyCarryover.update(v => !v);
+  }
+
+  onRouteChanged() {
+    const orig = (this.origin() || '').trim();
+    const dest = (this.destination() || '').trim();
+    if (!orig || !dest) return;
+
+    const matched = this.ratesStore.findRoute(orig, dest);
+    if (matched) {
+      this.rateType.set(matched.rateType);
+      this.truckRate.set(matched.baseRate);
+      this.routeTag = matched.routeTag;
+      if (matched.driverSalary && matched.driverSalary > 0) {
+        this.driverSalary.set(matched.driverSalary);
+      }
+      this.helperSalary.set(0); // Helpers on daily payroll
+    }
   }
 
   // Dynamic Driver Carryover Balance fetched from FleetStore by Driver Name/ID

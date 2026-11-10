@@ -670,6 +670,7 @@ export class AuthStore {
     if (clean.startsWith('/billings')) return 'billings-kanban';
     if (clean.startsWith('/reconciliation')) return 'reconciliation';
     if (clean.startsWith('/payroll')) return 'payroll';
+    if (clean.startsWith('/rates')) return 'rates';
     if (clean.startsWith('/fleet')) return 'fleet';
     if (clean.startsWith('/reports')) return 'reports';
     if (clean.startsWith('/audit')) return 'audit';
