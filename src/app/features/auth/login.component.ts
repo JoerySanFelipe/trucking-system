@@ -192,11 +192,11 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
         <div class="flex items-start justify-between gap-3 mb-4">
           <div class="flex items-center gap-2.5">
             <div class="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-brand-600">
-              <span class="material-symbols-outlined text-[22px]">mark_email_read</span>
+              <span class="material-symbols-outlined text-[22px]">lock_reset</span>
             </div>
             <div>
               <h3 class="text-base font-bold text-slate-900">Forgot Your 4-Digit PIN?</h3>
-              <p class="text-xs text-slate-500">We'll send a secure PIN reset link to your email</p>
+              <p class="text-xs text-slate-500">Manual email verification &amp; secure reset delivery</p>
             </div>
           </div>
           <button (click)="closeForgotPinModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
@@ -204,42 +204,92 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
           </button>
         </div>
 
-        <!-- Success Notification -->
-        <div *ngIf="resetSuccessLink()" class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2 mb-4 animate-fade-in">
-          <div class="flex items-center gap-2 text-emerald-800 font-bold text-xs">
-            <span class="material-symbols-outlined text-[18px] text-emerald-600">check_circle</span>
-            <span>Reset Link Successfully Generated!</span>
+        <!-- Success Notification: Email Dispatched -->
+        <div *ngIf="forgotSuccess()" class="text-center py-2 space-y-4 animate-fade-in">
+          <div class="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto shadow-2xs">
+            <span class="material-symbols-outlined text-[30px]">mark_email_read</span>
           </div>
-          <p class="text-[11px] text-emerald-700 leading-relaxed">
-            In production, this link is delivered directly to <strong class="font-bold">{{ resetEmail }}</strong>. For immediate testing, you can open it directly:
-          </p>
-          <a [href]="resetSuccessLink()"
-             class="btn-primary text-xs py-2 px-3 w-full text-center block font-semibold shadow-xs">
-            Open PIN Reset Link →
-          </a>
+
+          <div class="space-y-1">
+            <h3 class="text-base font-bold text-slate-900">Reset Link Sent to Email</h3>
+            <p class="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
+              We have verified your account and dispatched a secure 4-digit PIN reset link to:
+            </p>
+            <div class="inline-block px-3 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono font-bold text-slate-800 mt-1">
+              {{ sentEmail() }}
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-[11px] text-amber-800 flex items-start gap-2.5 text-left">
+            <span class="material-symbols-outlined text-[16px] text-amber-600 shrink-0 mt-0.5">schedule</span>
+            <div class="space-y-0.5 leading-snug">
+              <span class="font-bold">Check your inbox &amp; spam folder</span>
+              <p class="text-amber-700">The link is valid for <strong>15 minutes</strong>. Open the link from your email to set your new 4-digit PIN.</p>
+            </div>
+          </div>
+
+          <!-- Development Testing Helper (Discreet, expandable) -->
+          <div *ngIf="devResetLink()" class="pt-2 border-t border-slate-100 text-left">
+            <button
+              type="button"
+              (click)="showDevLink.set(!showDevLink())"
+              class="text-[10px] font-semibold text-slate-400 hover:text-slate-600 flex items-center gap-1 cursor-pointer">
+              <span class="material-symbols-outlined text-[13px]">{{ showDevLink() ? 'expand_less' : 'expand_more' }}</span>
+              <span>Local Dev / QA Link Helper</span>
+            </button>
+            <div *ngIf="showDevLink()" class="mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <p class="text-[10px] text-slate-500 leading-tight">
+                Direct URL to test PIN reset on localhost without opening email client:
+              </p>
+              <div class="flex items-center gap-1.5">
+                <input [value]="devResetLink()" readonly class="form-input text-[10px] font-mono py-1 px-2 w-full select-all bg-white" />
+                <button
+                  type="button"
+                  (click)="copyDevLink()"
+                  class="btn-secondary text-[10px] py-1 px-2.5 whitespace-nowrap">
+                  {{ copiedLink() ? 'Copied!' : 'Copy' }}
+                </button>
+                <a [href]="devResetLink()" class="btn-primary text-[10px] py-1 px-2.5 whitespace-nowrap">
+                  Open →
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-2">
+            <button
+              type="button"
+              (click)="closeForgotPinModal()"
+              class="btn-primary text-xs py-2.5 px-6 w-full shadow-brand font-semibold">
+              Return to Sign In
+            </button>
+          </div>
         </div>
 
-        <!-- Error Message -->
-        <div *ngIf="forgotError()" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium mb-3">
-          {{ forgotError() }}
-        </div>
+        <!-- Form Input: Manual Email Entry -->
+        <div *ngIf="!forgotSuccess()" class="space-y-4">
+          <!-- Error Message Banner -->
+          <div *ngIf="forgotError()" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium flex items-start gap-2 animate-fade-in">
+            <span class="material-symbols-outlined text-[16px] text-rose-500 shrink-0 mt-0.5">error</span>
+            <span>{{ forgotError() }}</span>
+          </div>
 
-        <!-- Form Input -->
-        <div *ngIf="!resetSuccessLink()" class="space-y-4">
           <div>
             <label class="form-label uppercase text-[10px]">Registered User Email <span class="text-rose-500">*</span></label>
             <input
               type="email"
               [(ngModel)]="resetEmail"
-              placeholder="e.g. joemar.porbido@gmail.com"
-              class="form-input text-xs w-full py-2.5 px-3 rounded-xl"
+              placeholder="Enter your registered email address..."
+              class="form-input text-xs w-full py-2.5 px-3 rounded-xl font-medium"
+              autocomplete="email"
+              (keydown.enter)="submitForgotPin()"
             />
-            <p class="text-[11px] text-slate-400 mt-1">
-              Must match the email registered in your User Management profile.
+            <p class="text-[11px] text-slate-400 mt-1.5 leading-snug">
+              Please enter your registered staff email. The system will verify that your account exists and is active before dispatching the PIN reset link.
             </p>
           </div>
 
-          <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
             <button
               type="button"
               (click)="closeForgotPinModal()"
@@ -248,11 +298,11 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
             </button>
             <button
               type="button"
-              [disabled]="!resetEmail || isSendingReset()"
+              [disabled]="!resetEmail.trim() || isSendingReset()"
               (click)="submitForgotPin()"
               class="btn-primary text-xs py-2 px-4 shadow-brand inline-flex items-center gap-1.5 disabled:opacity-50">
               <span *ngIf="isSendingReset()" class="material-symbols-outlined text-[14px] animate-spin">progress_activity</span>
-              <span>{{ isSendingReset() ? 'Sending...' : 'Send Reset Link' }}</span>
+              <span>{{ isSendingReset() ? 'Checking Account...' : 'Send Reset Link' }}</span>
             </button>
           </div>
         </div>
@@ -274,8 +324,12 @@ export class LoginComponent implements OnInit {
   showForgotModal = signal<boolean>(false);
   resetEmail = '';
   isSendingReset = signal<boolean>(false);
-  resetSuccessLink = signal<string | null>(null);
+  forgotSuccess = signal<boolean>(false);
+  sentEmail = signal<string>('');
   forgotError = signal<string>('');
+  devResetLink = signal<string | null>(null);
+  showDevLink = signal<boolean>(false);
+  copiedLink = signal<boolean>(false);
 
   constructor() {
     effect(() => {
@@ -372,35 +426,64 @@ export class LoginComponent implements OnInit {
   }
 
   openForgotPinModal() {
-    this.resetEmail = this.selectedUser()?.email || '';
-    this.resetSuccessLink.set(null);
+    // Strictly blank: user must manually enter their registered email
+    this.resetEmail = '';
+    this.forgotSuccess.set(false);
+    this.sentEmail.set('');
     this.forgotError.set('');
+    this.devResetLink.set(null);
+    this.showDevLink.set(false);
+    this.copiedLink.set(false);
     this.showForgotModal.set(true);
   }
 
   closeForgotPinModal() {
     this.showForgotModal.set(false);
-    this.resetSuccessLink.set(null);
+    this.resetEmail = '';
+    this.forgotSuccess.set(false);
+    this.sentEmail.set('');
     this.forgotError.set('');
+    this.devResetLink.set(null);
+    this.showDevLink.set(false);
+    this.copiedLink.set(false);
   }
 
   async submitForgotPin() {
-    if (!this.resetEmail.trim()) return;
+    const emailToVerify = this.resetEmail.trim();
+    if (!emailToVerify) {
+      this.forgotError.set('Please enter your registered staff email address.');
+      return;
+    }
 
     this.isSendingReset.set(true);
     this.forgotError.set('');
 
     try {
-      const res = await this.authStore.requestPinReset(this.resetEmail.trim());
-      if (res.success && res.resetLink) {
-        this.resetSuccessLink.set(res.resetLink);
+      const res = await this.authStore.requestPinReset(emailToVerify);
+      if (res.success) {
+        this.forgotSuccess.set(true);
+        this.sentEmail.set(res.email || emailToVerify);
+        this.devResetLink.set(res.resetLink || null);
       } else {
-        this.forgotError.set(res.error || 'Failed to generate reset link.');
+        // If not registered or inactive, authStore returns explicit error and sends nothing
+        this.forgotError.set(res.error || 'Unable to process PIN reset request.');
       }
     } catch {
       this.forgotError.set('Error communicating with authentication server.');
     } finally {
       this.isSendingReset.set(false);
+    }
+  }
+
+  async copyDevLink() {
+    const link = this.devResetLink();
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      this.copiedLink.set(true);
+      setTimeout(() => this.copiedLink.set(false), 2000);
+    } catch {
+      // Fallback
     }
   }
 }

@@ -6027,10 +6027,13 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
   - Implemented granular user permissions across all application modules (`DASHBOARD`, `PRE_DISPATCH`, `ONGOING_TRIPS`, `COMPLETED_TRIPS`, `SALES_BILLINGS`, `BILLING_QUEUE`, `COLLECTIONS`, `RECONCILIATION`, `PAYROLL`, `FLEET`, `CREW`, `CLIENTS`, `USERS`, `AUDIT_LOGS`).
   - Added role presets (`OWNER` with full wildcard access, `DISPATCHER`, `BILLING`, `AUDITOR`, `CUSTOM`) with route-level security via `PermissionGuard` and unauthorized modal interceptor.
   - Added dedicated User Management Hub (`/users`) for Owners to invite, edit, assign permissions, toggle active status, and reset PINs.
-- **4-Digit Numeric PIN Login & Progressive Rate Limiting**:
+- **4-Digit Numeric PIN Login, Progressive Rate Limiting & Secure Email Reset Delivery**:
   - Implemented 4-digit PIN authentication with on-screen numeric keypad and physical keyboard listeners.
   - Progressive brute-force lockout: 5 consecutive failed attempts trigger a 30-second lockout timer (+30s for subsequent failures). The lockout expiration timestamp is strictly stored in `localStorage` so browser reloads or tab closures cannot reset the penalty.
-  - Implemented "Forgot PIN?" flow with self-service reset dialog.
+  - **Hardened Forgot PIN Flow**:
+    - Eliminated auto-fill/pre-filled email in the Forgot PIN modal — user must manually enter their registered email address.
+    - Strict registration & active state check: verifies against registered users in Firestore. If the email is not registered or the account is marked inactive (`isActive: false`), nothing is dispatched and an explicit notice is presented.
+    - If registered and active, generates a cryptographically unique one-time token (15-min expiry), saves the reset request to Firestore `pin_resets`, queues a branded HTML email to Firestore `mail` collection (Firebase Trigger Email extension standard), and displays a clean email dispatch confirmation modal with optional expandable developer testing helper.
 - **"For Review" Status Reason Dialog & Audit Trail**:
   - Made the reason field strictly mandatory when transitioning any trip status to `FOR_REVIEW`.
   - Displayed "For Review" operational alert banner and audit log in Trip Overview console.

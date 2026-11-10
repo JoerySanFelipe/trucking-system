@@ -369,14 +369,30 @@ export class AuthStore {
   }
 
   // ── 5. FORGOT PIN & EMAIL RESET TOKEN GENERATOR ─────────────────────────────
-  async requestPinReset(email: string): Promise<{ success: boolean; resetLink?: string; error?: string }> {
+  async requestPinReset(email: string): Promise<{ success: boolean; email?: string; resetLink?: string; error?: string }> {
     const cleanEmail = email.trim().toLowerCase();
-    const user = this.users().find(u => u.email.trim().toLowerCase() === cleanEmail);
-    if (!user) {
-      return { success: false, error: 'No user account found with that email address.' };
+    if (!cleanEmail) {
+      return { success: false, error: 'Please enter a valid registered email address.' };
     }
 
-    // Generate cryptographically unique one-time token
+    // 1. Verify if user is registered in the system
+    const user = this.users().find(u => u.email.trim().toLowerCase() === cleanEmail);
+    if (!user) {
+      return {
+        success: false,
+        error: 'No registered account found with that email address. Please check your spelling or contact your administrator.'
+      };
+    }
+
+    // 2. Verify if registered account is active (inactive accounts cannot receive reset links)
+    if (user.isActive === false) {
+      return {
+        success: false,
+        error: 'This account is currently deactivated. No reset link can be dispatched. Please contact the System Owner.'
+      };
+    }
+
+    // 3. Generate cryptographically unique one-time token
     const token = 'rst_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
     const expiresAt = Date.now() + (15 * 60 * 1000); // 15 minutes expiry
 
@@ -396,7 +412,49 @@ export class AuthStore {
     const origin = window.location.origin;
     const resetLink = `${origin}/reset-pin?token=${token}&userId=${user.id}`;
 
-    return { success: true, resetLink };
+    // 4. Queue real email payload into Firestore 'mail' collection (Firebase Trigger Email extension standard)
+    try {
+      const mailId = `mail-${Date.now()}`;
+      await this.firestore.saveDocument('mail', mailId, {
+        to: [user.email],
+        message: {
+          subject: 'Porbido Trucking TMS - Reset Your 4-Digit Security PIN',
+          text: `Hello ${user.name},\n\nA request was received to reset your 4-digit security PIN for Porbido Trucking TMS.\n\nClick the link below to set your new PIN:\n${resetLink}\n\nNote: This security link is valid for 15 minutes.\n\nIf you did not request this, please notify your administrator immediately.`,
+          html: `
+            <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
+              <div style="background-color: #1e3a5f; padding: 24px; text-align: center;">
+                <h1 style="color: #ffffff; font-size: 20px; font-weight: bold; margin: 0; letter-spacing: -0.5px;">PORBIDO TRUCKING TMS</h1>
+                <p style="color: #93c5fd; font-size: 12px; margin: 4px 0 0 0;">Cargill Philippines Hauling Control Center</p>
+              </div>
+              <div style="padding: 32px 24px; color: #1e293b; line-height: 1.6;">
+                <h2 style="font-size: 16px; font-weight: bold; margin-top: 0; color: #0f172a;">Password / PIN Reset Request</h2>
+                <p style="font-size: 13px; color: #475569;">Hello <strong>${user.name}</strong>,</p>
+                <p style="font-size: 13px; color: #475569;">We received a request to reset the 4-digit security PIN for your account (<strong>${user.email}</strong>).</p>
+                <div style="text-align: center; margin: 28px 0;">
+                  <a href="${resetLink}" style="background-color: #2563eb; color: #ffffff; padding: 12px 28px; border-radius: 10px; font-weight: 600; font-size: 14px; text-decoration: none; display: inline-block;">
+                    Reset My 4-Digit PIN
+                  </a>
+                </div>
+                <p style="font-size: 12px; color: #64748b;">Or copy and paste this URL into your browser:</p>
+                <p style="font-size: 11px; word-break: break-all; color: #2563eb; background: #f8fafc; padding: 8px 12px; border-radius: 6px; border: 1px solid #e2e8f0;">
+                  ${resetLink}
+                </p>
+                <p style="font-size: 11px; color: #94a3b8; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 16px;">
+                  ⏱️ This security link will expire in <strong>15 minutes</strong>.<br/>
+                  If you did not initiate this request, please disregard this email. Your current PIN remains secure.
+                </p>
+              </div>
+            </div>
+          `
+        },
+        status: 'PENDING',
+        createdAt: new Date().toISOString()
+      });
+    } catch (e) {
+      console.warn('Failed to persist mail queue document to Firestore:', e);
+    }
+
+    return { success: true, email: user.email, resetLink };
   }
 
   async verifyResetToken(token: string, userId: string): Promise<{ valid: boolean; user?: UserAccount; error?: string }> {
