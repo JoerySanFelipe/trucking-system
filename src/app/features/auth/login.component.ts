@@ -36,7 +36,15 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
               type="button"
               (click)="selectUser(u)"
               [ngClass]="selectedUser()?.id === u.id ? 'border-brand-600 bg-blue-50/70 ring-2 ring-brand-500/30' : 'border-slate-200 bg-white hover:bg-slate-50'"
-              class="flex flex-col items-center p-3 rounded-2xl border text-center transition-all cursor-pointer group">
+              [class.opacity-50]="u.isActive === false"
+              class="flex flex-col items-center p-3 rounded-2xl border text-center transition-all cursor-pointer group relative">
+              
+              <!-- Inactive Badge Indicator on Card -->
+              <span *ngIf="u.isActive === false"
+                    class="absolute top-1.5 right-1.5 text-[8px] font-bold px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-600 border border-slate-300">
+                OFF
+              </span>
+
               <div class="w-10 h-10 rounded-xl bg-gradient-to-tr flex items-center justify-center text-white font-bold text-xs shadow-2xs mb-1.5"
                    [ngClass]="u.avatarColor || 'from-slate-700 to-slate-900'">
                 {{ getInitials(u.name) }}
@@ -63,14 +71,33 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
               <div class="text-[10px] text-brand-600 font-semibold">{{ selectedUser()!.roleLabel }}</div>
             </div>
           </div>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+          <span *ngIf="selectedUser()?.isActive !== false"
+                class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
             ACTIVE
           </span>
+          <span *ngIf="selectedUser()?.isActive === false"
+                class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200">
+            DEACTIVATED
+          </span>
+        </div>
+
+        <!-- Inactive Account Deactivation Notice Banner -->
+        <div *ngIf="selectedUser()?.isActive === false"
+             class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-1.5 animate-fade-in">
+          <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+            <span class="material-symbols-outlined text-[22px]">person_off</span>
+          </div>
+          <h4 class="text-xs font-bold text-rose-900">Account Deactivated</h4>
+          <p class="text-[11px] text-rose-700 leading-snug">
+            This account is marked as inactive. Sign-in is disabled. Please contact the System Owner to reactivate access.
+          </p>
         </div>
 
         <!-- ── 3. 4-DIGIT PIN DISPLAY (DOTS) ───────────────────────────────── -->
         <div class="text-center space-y-2">
-          <span class="text-xs font-semibold text-slate-600">Enter 4-Digit Security PIN</span>
+          <span class="text-xs font-semibold text-slate-600">
+            {{ selectedUser()?.isActive === false ? 'Sign-In Disabled' : 'Enter 4-Digit Security PIN' }}
+          </span>
           
           <!-- Visual PIN Dots -->
           <div class="flex items-center justify-center gap-3.5 py-1">
@@ -82,21 +109,24 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
 
           <!-- Status / Error / Remaining Attempts message -->
           <div class="min-h-[22px] flex items-center justify-center">
-            <p *ngIf="authStore.isLockedOut()" class="text-xs font-bold text-rose-600 flex items-center gap-1 animate-shake">
+            <p *ngIf="selectedUser()?.isActive === false" class="text-xs font-bold text-rose-600">
+              Account is deactivated
+            </p>
+            <p *ngIf="selectedUser()?.isActive !== false && authStore.isLockedOut()" class="text-xs font-bold text-rose-600 flex items-center gap-1 animate-shake">
               <span class="material-symbols-outlined text-[16px]">lock_clock</span>
               <span>Locked out! Try again in {{ authStore.lockoutSecondsRemaining() }}s</span>
             </p>
-            <p *ngIf="!authStore.isLockedOut() && errorMessage()" class="text-xs font-semibold text-rose-600 animate-shake">
+            <p *ngIf="selectedUser()?.isActive !== false && !authStore.isLockedOut() && errorMessage()" class="text-xs font-semibold text-rose-600 animate-shake">
               {{ errorMessage() }}
             </p>
-            <p *ngIf="!authStore.isLockedOut() && !errorMessage()" class="text-[11px] text-slate-400">
+            <p *ngIf="selectedUser()?.isActive !== false && !authStore.isLockedOut() && !errorMessage()" class="text-[11px] text-slate-400">
               Type with numpad below or keyboard (0-9)
             </p>
           </div>
         </div>
 
         <!-- ── 4. ACTIVE LOCKOUT WARNING CARD ──────────────────────────────── -->
-        <div *ngIf="authStore.isLockedOut()" 
+        <div *ngIf="authStore.isLockedOut() && selectedUser()?.isActive !== false" 
              class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-1.5 animate-fade-in">
           <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
             <span class="material-symbols-outlined text-[22px]">timer</span>
@@ -113,8 +143,8 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
 
         <!-- ── 5. TOUCH / CLICK NUMPAD ─────────────────────────────────────── -->
         <div class="grid grid-cols-3 gap-2.5 max-w-[280px] mx-auto select-none"
-             [class.opacity-40]="authStore.isLockedOut()"
-             [class.pointer-events-none]="authStore.isLockedOut()">
+             [class.opacity-40]="authStore.isLockedOut() || selectedUser()?.isActive === false"
+             [class.pointer-events-none]="authStore.isLockedOut() || selectedUser()?.isActive === false">
           
           <button *ngFor="let num of [1, 2, 3, 4, 5, 6, 7, 8, 9]"
                   type="button"
@@ -335,26 +365,34 @@ export class LoginComponent implements OnInit {
     effect(() => {
       const users = this.authStore.users();
       if (!this.selectedUser() && users.length > 0) {
-        this.selectedUser.set(this.authStore.currentUser() || users[0]);
+        const firstActive = users.find(u => u.isActive !== false) || users[0];
+        this.selectedUser.set(this.authStore.currentUser() || firstActive);
       }
     });
   }
 
   ngOnInit() {
-    // Default select current user or first user
+    // Default select current active user or first active user
     const users = this.authStore.users();
     const current = this.authStore.currentUser();
-    if (current) {
+    if (current && current.isActive !== false) {
       this.selectedUser.set(current);
-    } else if (users.length > 0) {
-      this.selectedUser.set(users[0]);
+    } else {
+      const firstActive = users.find(u => u.isActive !== false) || (users.length > 0 ? users[0] : null);
+      if (firstActive) {
+        this.selectedUser.set(firstActive);
+      }
     }
   }
 
   selectUser(user: UserAccount) {
     this.selectedUser.set(user);
     this.pin.set('');
-    this.errorMessage.set('');
+    if (user.isActive === false) {
+      this.errorMessage.set('This user account is deactivated.');
+    } else {
+      this.errorMessage.set('');
+    }
   }
 
   getInitials(name: string): string {
@@ -366,6 +404,7 @@ export class LoginComponent implements OnInit {
 
   enterDigit(digit: number) {
     if (this.authStore.isLockedOut()) return;
+    if (this.selectedUser()?.isActive === false) return;
     if (this.pin().length >= 4) return;
 
     const next = this.pin() + digit;
@@ -380,6 +419,7 @@ export class LoginComponent implements OnInit {
 
   deleteDigit() {
     if (this.authStore.isLockedOut()) return;
+    if (this.selectedUser()?.isActive === false) return;
     const current = this.pin();
     if (current.length > 0) {
       this.pin.set(current.slice(0, -1));
@@ -396,6 +436,7 @@ export class LoginComponent implements OnInit {
   onKeyDown(event: KeyboardEvent) {
     // Only capture if not inside forgot modal inputs
     if (this.showForgotModal()) return;
+    if (this.selectedUser()?.isActive === false) return;
 
     if (event.key >= '0' && event.key <= '9') {
       this.enterDigit(parseInt(event.key, 10));
@@ -409,7 +450,13 @@ export class LoginComponent implements OnInit {
   submitPin(enteredPin: string) {
     const user = this.selectedUser();
     if (!user) {
-      this.errorMessage.set('Please select an active user account.');
+      this.errorMessage.set('Please select a user account.');
+      this.pin.set('');
+      return;
+    }
+
+    if (user.isActive === false) {
+      this.errorMessage.set('This account has been deactivated. Sign-in is disabled.');
       this.pin.set('');
       return;
     }

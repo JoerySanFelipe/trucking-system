@@ -31,11 +31,13 @@ export class AuthStore {
   readonly currentUserId = signal<string | null>(DEFAULT_USERS[0].id);
   readonly isLoading = signal<boolean>(false);
 
-  // Active user account object derived from currentUserId
+  // Active user account object derived from currentUserId (strictly active users only)
   readonly currentUser = computed<UserAccount | null>(() => {
     const id = this.currentUserId();
     if (!id) return null;
-    return this.users().find(u => u.id === id) || null;
+    const user = this.users().find(u => u.id === id);
+    if (!user || user.isActive === false) return null;
+    return user;
   });
 
   readonly isOwner = computed<boolean>(() => {
@@ -109,7 +111,7 @@ export class AuthStore {
 
   switchUser(userId: string) {
     const target = this.users().find(u => u.id === userId);
-    if (target) {
+    if (target && target.isActive !== false) {
       this.currentUserId.set(target.id);
       this.isSessionLocked.set(false);
       try {
@@ -313,7 +315,15 @@ export class AuthStore {
       return { success: false, message: 'User account not found.' };
     }
 
-    // 2. Successful PIN Match
+    // 2. Strict Inactivity / Deactivation Guard: Inactive accounts CANNOT log in
+    if (user.isActive === false) {
+      return {
+        success: false,
+        message: 'This user account has been deactivated. Sign-in is disabled. Please contact the System Owner.'
+      };
+    }
+
+    // 3. Successful PIN Match
     if (user.pin === enteredPin) {
       // Clear failed attempts upon valid PIN
       this.failedAttempts.set(0);
@@ -604,6 +614,11 @@ export class AuthStore {
       list.map(u => u.id === userId ? { ...u, ...updates, updatedAt: now } : u)
     );
     await this.firestore.updateDocument('users', userId, { ...updates, updatedAt: now });
+
+    // If the currently active user was marked inactive, immediately kick out and log them out
+    if (userId === this.currentUserId() && updates.isActive === false) {
+      this.logout();
+    }
   }
 
   async deleteUser(userId: string): Promise<void> {

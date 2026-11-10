@@ -157,16 +157,22 @@ interface ModuleCategoryGroup {
                   </div>
                 </td>
 
-                <!-- Status -->
+                <!-- Status (One-Click Active/Disable Toggle) -->
                 <td class="py-3.5 px-4">
-                  <span *ngIf="u.isActive" class="badge-emerald flex items-center gap-1 w-max">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    <span>Active</span>
-                  </span>
-                  <span *ngIf="!u.isActive" class="badge-neutral flex items-center gap-1 w-max text-slate-400">
-                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                    <span>Disabled</span>
-                  </span>
+                  <button
+                    type="button"
+                    (click)="toggleUserActive(u)"
+                    class="cursor-pointer transition-all hover:opacity-80 active:scale-95"
+                    [title]="u.isActive ? 'Click to deactivate account' : 'Click to reactivate account'">
+                    <span *ngIf="u.isActive" class="badge-emerald flex items-center gap-1 w-max">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                      <span>Active</span>
+                    </span>
+                    <span *ngIf="!u.isActive" class="badge-neutral flex items-center gap-1 w-max text-slate-400">
+                      <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                      <span>Disabled</span>
+                    </span>
+                  </button>
                 </td>
 
                 <!-- Actions -->
@@ -583,6 +589,15 @@ export class UsersComponent {
 
   closeModal() {
     this.isModalOpen.set(false);
+  }
+
+  async toggleUserActive(user: UserAccount) {
+    if (user.role === 'OWNER' && user.isActive) {
+      alert('Cannot deactivate the Primary Owner account to prevent permanent system lockout.');
+      return;
+    }
+    const newStatus = !user.isActive;
+    await this.authStore.updateUser(user.id, { isActive: newStatus });
   }
 
   onRoleChange(role: string) {
