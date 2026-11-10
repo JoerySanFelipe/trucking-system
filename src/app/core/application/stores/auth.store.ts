@@ -300,6 +300,96 @@ export class AuthStore {
   }
 
   // ── 4. 4-DIGIT PIN AUTHENTICATION ENGINE ────────────────────────────────────
+  isPinUnique(pin: string, excludeUserId?: string): boolean {
+    const cleanPin = pin.trim();
+    if (!cleanPin) return true;
+    return !this.users().some(u => u.pin === cleanPin && u.id !== excludeUserId);
+  }
+
+  findUserByPin(pin: string): UserAccount | null {
+    const cleanPin = pin.trim();
+    if (!cleanPin) return null;
+    return this.users().find(u => u.pin === cleanPin) || null;
+  }
+
+  loginWithPin(enteredPin: string): { success: boolean; user?: UserAccount; deactivated?: boolean; message?: string; remainingAttempts?: number; lockedOut?: boolean } {
+    // 1. Guard against active brute-force lockout
+    if (this.isLockedOut()) {
+      return {
+        success: false,
+        lockedOut: true,
+        message: `Account is temporarily locked. Please wait ${this.lockoutSecondsRemaining()} seconds.`
+      };
+    }
+
+    // 2. Locate user by unique 4-digit PIN
+    const matchingUser = this.findUserByPin(enteredPin);
+
+    // If no user matches this PIN: Increment failed attempts counter & check lockout threshold
+    if (!matchingUser) {
+      const currentFailed = this.failedAttempts() + 1;
+      this.failedAttempts.set(currentFailed);
+
+      let state: LockoutState = {
+        failedAttempts: currentFailed,
+        lockoutUntil: 0,
+        penaltyMultiplier: 1
+      };
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_LOCKOUT);
+        if (raw) state = JSON.parse(raw);
+      } catch {}
+
+      state.failedAttempts = currentFailed;
+
+      if (currentFailed >= 5) {
+        const multiplier = Math.max(1, (state.penaltyMultiplier || 1));
+        const penaltySeconds = 30 * multiplier;
+        const lockoutUntil = Date.now() + (penaltySeconds * 1000);
+
+        state.lockoutUntil = lockoutUntil;
+        state.penaltyMultiplier = multiplier + 1; // Subsequent offenses add +30s
+
+        this.saveLockoutState(state);
+        this.startLockoutTimer(penaltySeconds, state);
+
+        return {
+          success: false,
+          lockedOut: true,
+          message: `Too many incorrect attempts. Keypad is locked for ${penaltySeconds} seconds.`
+        };
+      }
+
+      this.saveLockoutState(state);
+      const remaining = 5 - currentFailed;
+      return {
+        success: false,
+        remainingAttempts: remaining,
+        message: `Incorrect Security PIN. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining before 30s lockout.`
+      };
+    }
+
+    // 3. User found: Catch deactivated / disabled accounts
+    if (matchingUser.isActive === false) {
+      return {
+        success: false,
+        deactivated: true,
+        message: `Account for ${matchingUser.name} has been deactivated. Sign-in is disabled. Please contact the System Owner.`
+      };
+    }
+
+    // 4. Valid PIN & Active Account: Reset lockout & log in
+    this.failedAttempts.set(0);
+    this.saveLockoutState({ failedAttempts: 0, lockoutUntil: 0, penaltyMultiplier: 1 });
+    this.currentUserId.set(matchingUser.id);
+    try {
+      localStorage.setItem(STORAGE_KEY_USER, matchingUser.id);
+    } catch {}
+    this.recordActivity();
+    return { success: true, user: matchingUser };
+  }
+
   verifyPin(userId: string, enteredPin: string): { success: boolean; message?: string; remainingAttempts?: number; lockedOut?: boolean } {
     // 1. Guard against active lockout
     if (this.isLockedOut()) {
@@ -518,6 +608,10 @@ export class AuthStore {
       return { success: false, message: 'PIN must be exactly 4 numerical digits.' };
     }
 
+    if (!this.isPinUnique(newPin, userId)) {
+      return { success: false, message: 'This 4-digit PIN is already assigned to another user account. Every PIN must be strictly unique.' };
+    }
+
     const check = await this.verifyResetToken(token, userId);
     if (!check.valid || !check.user) {
       return { success: false, message: check.error || 'Failed to verify reset token.' };
@@ -593,6 +687,10 @@ export class AuthStore {
 
   // ── 7. USER MANAGEMENT CRUD (FOR /users ADMIN PAGE) ─────────────────────────
   async addUser(userData: Omit<UserAccount, 'id' | 'createdAt' | 'updatedAt'>): Promise<UserAccount> {
+    if (!this.isPinUnique(userData.pin)) {
+      throw new Error('This 4-digit PIN is already assigned to another user account. Every PIN must be strictly unique.');
+    }
+
     const newId = `usr-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
     const now = new Date().toISOString();
 
@@ -609,6 +707,10 @@ export class AuthStore {
   }
 
   async updateUser(userId: string, updates: Partial<UserAccount>): Promise<void> {
+    if (updates.pin && !this.isPinUnique(updates.pin, userId)) {
+      throw new Error('This 4-digit PIN is already assigned to another user account. Every PIN must be strictly unique.');
+    }
+
     const now = new Date().toISOString();
     this.users.update(list => 
       list.map(u => u.id === userId ? { ...u, ...updates, updatedAt: now } : u)

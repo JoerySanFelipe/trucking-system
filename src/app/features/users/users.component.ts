@@ -300,15 +300,30 @@ interface ModuleCategoryGroup {
               </div>
 
               <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  4-Digit PIN <span class="text-rose-500">*</span>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                  <span>4-Digit PIN <span class="text-rose-500">*</span></span>
+                  <button
+                    type="button"
+                    (click)="generateUniquePin()"
+                    class="text-[10px] font-semibold text-brand-600 hover:text-brand-800 hover:underline cursor-pointer">
+                    Auto-Generate
+                  </button>
                 </label>
                 <input
                   type="text"
                   maxlength="4"
                   [(ngModel)]="formData.pin"
                   placeholder="4 digits"
+                  [class.border-rose-400]="duplicatePinOwner()"
+                  [class.bg-rose-50]="duplicatePinOwner()"
                   class="form-input w-full text-sm font-mono tracking-widest text-center">
+                <p *ngIf="duplicatePinOwner()" class="text-[10px] text-rose-600 font-semibold mt-1 flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[13px]">error</span>
+                  <span>Already assigned to {{ duplicatePinOwner()?.name }}. Every PIN must be unique.</span>
+                </p>
+                <p *ngIf="!duplicatePinOwner()" class="text-[10px] text-slate-400 mt-1">
+                  Unique 4-digit code used for direct sign-in.
+                </p>
               </div>
             </div>
 
@@ -423,8 +438,8 @@ interface ModuleCategoryGroup {
             <button
               type="button"
               (click)="saveUser()"
-              [disabled]="isSaving()"
-              class="btn-primary px-5 py-2 text-xs font-semibold flex items-center gap-1.5">
+              [disabled]="isSaving() || duplicatePinOwner() !== null"
+              class="btn-primary px-5 py-2 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50">
               <span *ngIf="isSaving()" class="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
               <span>{{ editingUserId() ? 'Save Changes' : 'Create Account' }}</span>
             </button>
@@ -518,6 +533,22 @@ export class UsersComponent {
   ];
 
   selectedRoutesCount = computed(() => this.formData.allowedRoutes.length);
+
+  duplicatePinOwner = computed<UserAccount | null>(() => {
+    const pin = this.formData.pin?.trim();
+    if (!pin || pin.length !== 4) return null;
+    const editId = this.editingUserId();
+    return this.users().find(u => u.pin === pin && u.id !== editId) || null;
+  });
+
+  generateUniquePin() {
+    let candidate = '';
+    const editId = this.editingUserId() || undefined;
+    do {
+      candidate = Math.floor(1000 + Math.random() * 9000).toString();
+    } while (!this.authStore.isPinUnique(candidate, editId));
+    this.formData.pin = candidate;
+  }
 
   toggleShowPins() {
     this.showPins.update(v => !v);
@@ -662,6 +693,12 @@ export class UsersComponent {
 
     if (!/^\d{4}$/.test(this.formData.pin)) {
       this.formError.set('Security PIN must be exactly 4 numeric digits.');
+      return;
+    }
+
+    const dup = this.duplicatePinOwner();
+    if (dup) {
+      this.formError.set(`This 4-digit PIN is already assigned to ${dup.name}. Every user PIN must be strictly unique.`);
       return;
     }
 
