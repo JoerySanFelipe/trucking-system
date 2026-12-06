@@ -4,6 +4,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import { DispatchStore } from '../../core/application/stores/dispatch.store';
 import { FleetStore } from '../../core/application/stores/fleet.store';
+import { RatesStore } from '../../core/application/stores/rates.store';
 import { RateType, RouteTag, TripCostItem, CostCategory, COHEntry, Trip } from '../../core/models/tms.models';
 import { FinanceCalculator } from '../../core/domain/rules/finance-calculator';
 import { ComboboxComponent } from '../../shared/ui-kit/combobox/combobox.component';
@@ -210,6 +211,24 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
           </div>
 
           <div class="space-y-4">
+            <!-- Row 0: Quick Route Preset Selector from Central Rates Matrix -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="form-label !mb-0">Quick Route Preset</label>
+                <span class="form-hint text-[11px]">Auto-populates Origin, Destination, Tariff &amp; Driver Pay</span>
+              </div>
+              <select 
+                [ngModel]="selectedRoutePresetId()"
+                (ngModelChange)="onSelectRoutePreset($event)"
+                class="form-input text-xs font-semibold cursor-pointer">
+                <option value="">-- Choose from Master Rates &amp; Routes Matrix --</option>
+                <option *ngFor="let r of ratesStore.activeRoutes()" [value]="r.id">
+                  {{ r.origin }} → {{ r.destination }} 
+                  ({{ r.rateType === 'PER_TON' ? '₱' + (r.baseRate | number:'1.2-2') + '/T' : '₱' + (r.baseRate | number:'1.2-2') + ' Flat' }} • Driver Pay: ₱{{ r.driverSalary | number:'1.2-2' }})
+                </option>
+              </select>
+            </div>
+
             <!-- Row 1: Origin & Destination -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <!-- Searchable Origin Combobox -->
@@ -218,6 +237,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
                 placeholder="Type or select origin..."
                 [options]="originOptions()"
                 [(value)]="origin"
+                (valueChange)="onRouteChanged()"
               />
 
               <!-- Searchable Destination Combobox -->
@@ -226,6 +246,7 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
                 placeholder="Type or select destination..."
                 [options]="destinationOptions()"
                 [(value)]="destination"
+                (valueChange)="onRouteChanged()"
               />
             </div>
 
@@ -587,6 +608,7 @@ export class EditTripComponent implements OnInit {
   location = inject(Location);
   dispatchStore = inject(DispatchStore);
   fleetStore = inject(FleetStore);
+  ratesStore = inject(RatesStore);
 
   tripId = signal<string>('');
   originalTrip = signal<Trip | null>(null);
@@ -614,15 +636,17 @@ export class EditTripComponent implements OnInit {
   });
 
   originOptions = computed<string[]>(() => {
+    const fromRates = this.ratesStore.activeRoutes().map(r => r.origin);
     const saved = this.dispatchStore.trips().map(t => t.origin || t.originFrom);
-    const unique = this.extractUniqueStrings(saved);
+    const unique = this.extractUniqueStrings([...fromRates, ...saved]);
     const currentDest = (this.destination() || '').trim().toLowerCase();
     return currentDest ? unique.filter(opt => opt.trim().toLowerCase() !== currentDest) : unique;
   });
 
   destinationOptions = computed<string[]>(() => {
+    const fromRates = this.ratesStore.activeRoutes().map(r => r.destination);
     const saved = this.dispatchStore.trips().map(t => t.destination || t.destinationTo);
-    const unique = this.extractUniqueStrings(saved);
+    const unique = this.extractUniqueStrings([...fromRates, ...saved]);
     const currentOrig = (this.origin() || '').trim().toLowerCase();
     return currentOrig ? unique.filter(opt => opt.trim().toLowerCase() !== currentOrig) : unique;
   });
@@ -643,6 +667,7 @@ export class EditTripComponent implements OnInit {
   customDriver = signal<string>('');
   customHelper = signal<string>('');
   
+  selectedRoutePresetId = signal<string>('');
   origin = signal<string>('');
   destination = signal<string>('');
   routeTag: RouteTag = 'FRONTLOAD';
@@ -741,6 +766,13 @@ export class EditTripComponent implements OnInit {
     this.destination.set(t.route?.destination || t.destination || t.destinationTo || '');
     this.routeTag = t.route?.routeTag || t.routeTag || 'FRONTLOAD';
 
+    const orig = this.origin();
+    const dest = this.destination();
+    const matched = this.ratesStore.findRoute(orig, dest);
+    if (matched) {
+      this.selectedRoutePresetId.set(matched.id);
+    }
+
     // Pricing
     this.rateType.set(t.pricing?.rateType || t.rateType || 'PER_TON');
     this.truckRate.set(t.pricing?.truckRate ?? t.truckRate ?? t.baseRate ?? null);
@@ -771,6 +803,39 @@ export class EditTripComponent implements OnInit {
         lastTripId: co?.fromTripId || co?.lastTripId,
         lastTripTloNumber: co?.fromTloNumber || co?.lastTripTloNumber
       });
+    }
+  }
+
+  onSelectRoutePreset(routeId: string) {
+    this.selectedRoutePresetId.set(routeId);
+    if (!routeId) return;
+    const matched = this.ratesStore.activeRoutes().find(r => r.id === routeId);
+    if (matched) {
+      this.origin.set(matched.origin);
+      this.destination.set(matched.destination);
+      this.rateType.set(matched.rateType);
+      this.truckRate.set(matched.baseRate);
+      this.routeTag = matched.routeTag;
+      if (matched.driverSalary && matched.driverSalary > 0) {
+        this.driverSalary.set(matched.driverSalary);
+      }
+    }
+  }
+
+  onRouteChanged() {
+    const orig = (this.origin() || '').trim();
+    const dest = (this.destination() || '').trim();
+    if (!orig || !dest) return;
+
+    const matched = this.ratesStore.findRoute(orig, dest);
+    if (matched) {
+      this.selectedRoutePresetId.set(matched.id);
+      this.rateType.set(matched.rateType);
+      this.truckRate.set(matched.baseRate);
+      this.routeTag = matched.routeTag;
+      if (matched.driverSalary && matched.driverSalary > 0) {
+        this.driverSalary.set(matched.driverSalary);
+      }
     }
   }
 

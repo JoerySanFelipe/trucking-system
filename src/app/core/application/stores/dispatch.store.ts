@@ -102,6 +102,9 @@ export class DispatchStore {
         const dSal = Number(t.payroll?.driverSalary ?? t.driverSalary ?? 0);
         const hSal = Number(t.payroll?.helperSalary ?? t.helperSalary ?? 0);
         const totalPayroll = Number(t.payroll?.totalCrewPayroll ?? (dSal + hSal));
+        const dPayStatus: 'UNPAID' | 'PAID' = (t.payroll?.driverPayrollStatus === 'PAID' || t.driverPayrollStatus === 'PAID') ? 'PAID' : 'UNPAID';
+        const dPaidAt: string | null = t.payroll?.driverPaidAt || t.driverPaidAt || null;
+        const dPayoutId: string | null = t.payroll?.driverPayoutId || t.driverPayoutId || null;
 
         const cohList = t.cashLedger?.entries || t.cohEntries || [];
         const carryover = t.cashLedger?.previousCarryover || t.previousCarryover || {
@@ -164,7 +167,10 @@ export class DispatchStore {
           payroll: {
             driverSalary: dSal,
             helperSalary: hSal,
-            totalCrewPayroll: totalPayroll
+            totalCrewPayroll: totalPayroll,
+            driverPayrollStatus: dPayStatus,
+            driverPaidAt: dPaidAt,
+            driverPayoutId: dPayoutId
           },
           cashLedger: {
             previousCarryover: carryover,
@@ -194,6 +200,9 @@ export class DispatchStore {
           extraFees: extra,
           driverSalary: dSal,
           helperSalary: hSal,
+          driverPayrollStatus: dPayStatus,
+          driverPaidAt: dPaidAt,
+          driverPayoutId: dPayoutId,
           cohEntries: cohList,
           previousCarryover: carryover,
           cost: opExpenses,
@@ -365,7 +374,10 @@ export class DispatchStore {
       payroll: {
         driverSalary: driverSal,
         helperSalary: helperSal,
-        totalCrewPayroll: driverSal + helperSal
+        totalCrewPayroll: driverSal + helperSal,
+        driverPayrollStatus: tripData.payroll?.driverPayrollStatus || tripData.driverPayrollStatus || 'UNPAID',
+        driverPaidAt: tripData.payroll?.driverPaidAt || tripData.driverPaidAt || null,
+        driverPayoutId: tripData.payroll?.driverPayoutId || tripData.driverPayoutId || null
       },
       cashLedger: {
         previousCarryover: {
@@ -399,6 +411,9 @@ export class DispatchStore {
       extraFees: extra,
       driverSalary: driverSal,
       helperSalary: helperSal,
+      driverPayrollStatus: tripData.payroll?.driverPayrollStatus || tripData.driverPayrollStatus || 'UNPAID',
+      driverPaidAt: tripData.payroll?.driverPaidAt || tripData.driverPaidAt || null,
+      driverPayoutId: tripData.payroll?.driverPayoutId || tripData.driverPayoutId || null,
       cohEntries: cohList,
       previousCarryover: carryover,
       previousTripBalance: tripData.previousTripBalance,
@@ -465,16 +480,41 @@ export class DispatchStore {
             merged.tonnage = merged.cargo.tonnage;
           }
 
-          if (updates.driverSalary !== undefined || updates.helperSalary !== undefined || updates.payroll !== undefined) {
+          if (
+            updates.driverSalary !== undefined ||
+            updates.helperSalary !== undefined ||
+            updates.driverPayrollStatus !== undefined ||
+            updates.driverPaidAt !== undefined ||
+            updates.driverPayoutId !== undefined ||
+            updates.payroll !== undefined
+          ) {
             const dSal = Number(updates.payroll?.driverSalary ?? updates.driverSalary ?? merged.payroll?.driverSalary ?? merged.driverSalary ?? 0);
             const hSal = Number(updates.payroll?.helperSalary ?? updates.helperSalary ?? merged.payroll?.helperSalary ?? merged.helperSalary ?? 0);
+            const dPayStatus: 'UNPAID' | 'PAID' =
+              (updates.payroll?.driverPayrollStatus ?? updates.driverPayrollStatus ?? merged.payroll?.driverPayrollStatus ?? merged.driverPayrollStatus) === 'PAID'
+                ? 'PAID'
+                : 'UNPAID';
+            const dPaidAt: string | null =
+              updates.payroll?.driverPaidAt !== undefined
+                ? updates.payroll.driverPaidAt
+                : (updates.driverPaidAt !== undefined ? updates.driverPaidAt : (merged.payroll?.driverPaidAt ?? merged.driverPaidAt ?? null));
+            const dPayoutId: string | null =
+              updates.payroll?.driverPayoutId !== undefined
+                ? updates.payroll.driverPayoutId
+                : (updates.driverPayoutId !== undefined ? updates.driverPayoutId : (merged.payroll?.driverPayoutId ?? merged.driverPayoutId ?? null));
             merged.payroll = {
               driverSalary: dSal,
               helperSalary: hSal,
-              totalCrewPayroll: dSal + hSal
+              totalCrewPayroll: dSal + hSal,
+              driverPayrollStatus: dPayStatus,
+              driverPaidAt: dPaidAt,
+              driverPayoutId: dPayoutId
             };
             merged.driverSalary = dSal;
             merged.helperSalary = hSal;
+            merged.driverPayrollStatus = dPayStatus;
+            merged.driverPaidAt = dPaidAt;
+            merged.driverPayoutId = dPayoutId;
           }
 
           if (updates.cohEntries !== undefined || updates.cashLedger !== undefined) {
@@ -560,6 +600,53 @@ export class DispatchStore {
           await this.syncFleetAvailabilityForTripStatus(tripId, finalTrip.status);
         }
       }
+    }
+  }
+
+  /**
+   * Atomically marks specific completed trips as PAID for Driver Payroll
+   */
+  async markTripsDriverPayrollPaid(tripIds: string[], payoutId: string, paidDate: string): Promise<void> {
+    if (!tripIds || tripIds.length === 0) return;
+    const idSet = new Set(tripIds);
+    const now = new Date().toISOString();
+    const batchUpdates: { id: string; data: Record<string, any> }[] = [];
+
+    this.trips.update(list =>
+      list.map(t => {
+        if (!idSet.has(t.id)) return t;
+        const dSal = Number(t.payroll?.driverSalary ?? t.driverSalary ?? 0);
+        const hSal = Number(t.payroll?.helperSalary ?? t.helperSalary ?? 0);
+        const updatedPayroll = {
+          driverSalary: dSal,
+          helperSalary: hSal,
+          totalCrewPayroll: dSal + hSal,
+          driverPayrollStatus: 'PAID' as const,
+          driverPaidAt: paidDate,
+          driverPayoutId: payoutId
+        };
+
+        batchUpdates.push({
+          id: t.id,
+          data: {
+            payroll: updatedPayroll,
+            updatedAt: now
+          }
+        });
+
+        return {
+          ...t,
+          payroll: updatedPayroll,
+          driverPayrollStatus: 'PAID',
+          driverPaidAt: paidDate,
+          driverPayoutId: payoutId,
+          updatedAt: now
+        };
+      })
+    );
+
+    if (batchUpdates.length > 0) {
+      await this.firestore.batchUpdateDocuments('dispatches', batchUpdates);
     }
   }
 
@@ -660,7 +747,10 @@ export class DispatchStore {
       payroll: {
         driverSalary: dSal,
         helperSalary: hSal,
-        totalCrewPayroll: totalPayroll
+        totalCrewPayroll: totalPayroll,
+        driverPayrollStatus: (t.payroll?.driverPayrollStatus === 'PAID' || t.driverPayrollStatus === 'PAID') ? 'PAID' : 'UNPAID',
+        driverPaidAt: t.payroll?.driverPaidAt || t.driverPaidAt || null,
+        driverPayoutId: t.payroll?.driverPayoutId || t.driverPayoutId || null
       },
 
       operatingExpenses: opExpenses,

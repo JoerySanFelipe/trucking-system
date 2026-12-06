@@ -4,14 +4,17 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { DispatchStore } from '../../core/application/stores/dispatch.store';
 import { FleetStore } from '../../core/application/stores/fleet.store';
+import { BillingStore } from '../../core/application/stores/billing.store';
 import { TripDispatch } from '../../core/models/tms.models';
 import { FilterCardComponent } from '../../shared/ui-kit/filter-card/filter-card.component';
 import { ToolbarComponent } from '../../shared/ui-kit/toolbar/toolbar.component';
 import { EmptyStateComponent } from '../../shared/ui-kit/empty-state/empty-state.component';
 import { StatusBadgeComponent } from '../../shared/ui-kit/status-badge/status-badge.component';
 import { FlagReviewModalComponent } from '../../shared/components/flag-review-modal.component';
+import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.directive';
 import { formatAppDate } from '../../core/utils/date-formatter';
 import { ReportExportService } from '../../core/services/report-export.service';
+import { CargillBillingExcelBuilder } from '../../core/infrastructure/export/cargill-billing-excel.builder';
 
 @Component({
   selector: 'app-completed-trips',
@@ -24,7 +27,8 @@ import { ReportExportService } from '../../core/services/report-export.service';
     ToolbarComponent,
     EmptyStateComponent,
     StatusBadgeComponent,
-    FlagReviewModalComponent
+    FlagReviewModalComponent,
+    ModalTeleportDirective
   ],
   template: `
     <div class="w-full space-y-6 animate-fade-in-up pb-12">
@@ -37,7 +41,16 @@ import { ReportExportService } from '../../core/services/report-export.service';
         </div>
 
         <div class="flex items-center gap-3">
-          <a routerLink="/billing-queue" class="btn-primary text-xs h-9 px-4 inline-flex items-center gap-2 shadow-xs cursor-pointer rounded-xl font-semibold">
+          <button 
+            *ngIf="selectedTripIds().size > 0"
+            type="button"
+            (click)="openCreateBatchModal()"
+            class="btn-primary text-xs h-9 px-4 inline-flex items-center gap-2 shadow-xs cursor-pointer rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-700 animate-fade-in">
+            <span class="material-symbols-outlined text-[18px]">receipt_long</span>
+            <span>Create Billing Batch ({{ selectedTripIds().size }})</span>
+          </button>
+
+          <a routerLink="/billing-queue" class="btn-secondary text-xs h-9 px-4 inline-flex items-center gap-2 shadow-xs cursor-pointer rounded-xl font-semibold">
             <span class="material-symbols-outlined text-[18px]">receipt_long</span>
             <span>Go to Billing Queue</span>
           </a>
@@ -196,10 +209,21 @@ import { ReportExportService } from '../../core/services/report-export.service';
 
       <!-- ── COMPLETED TRIPS DATA TABLE (7-COLUMN OWNER-GRADE EXECUTIVE LAYOUT) ── -->
       <div class="card overflow-hidden shadow-2xs border border-slate-200">
-        <div class="overflow-x-auto max-w-full">
-          <table class="data-table min-w-[1100px]">
+        <div tabindex="0" role="region" aria-label="Completed trips table" class="overflow-x-auto max-w-full">
+          <table class="data-table w-full min-w-[880px] xl:min-w-full">
             <thead>
               <tr>
+                <!-- Checkbox Selection -->
+                <th class="w-[44px] text-center px-3" (click)="$event.stopPropagation()">
+                  <input 
+                    type="checkbox"
+                    [checked]="isAllSelected()"
+                    (change)="toggleSelectAll()"
+                    class="rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer h-4 w-4 transition-all"
+                    title="Select all unbilled trips"
+                  />
+                </th>
+
                 <!-- Col 1: Timeline -->
                 <th (click)="toggleSort('deliveredDate')" class="cursor-pointer select-none hover:text-brand-600 transition-colors w-[15%]">
                   <div class="flex items-center gap-1">
@@ -245,8 +269,20 @@ import { ReportExportService } from '../../core/services/report-export.service';
             <tbody>
               <tr *ngFor="let trip of filteredTrips()" 
                   (click)="navigateToTrip(trip.id)"
-                  class="hover:bg-slate-50/70 cursor-pointer transition-colors border-b border-slate-100 last:border-0">
+                  class="hover:bg-slate-50/70 cursor-pointer transition-colors border-b border-slate-100 last:border-0"
+                  [class.bg-blue-50/40]="selectedTripIds().has(trip.id)">
                 
+                <!-- Checkbox Selection -->
+                <td class="text-center px-3" (click)="$event.stopPropagation()">
+                  <input 
+                    type="checkbox"
+                    [checked]="selectedTripIds().has(trip.id)"
+                    (change)="toggleTripSelection(trip.id)"
+                    [disabled]="billingStore.isTripInActiveBilling(trip.id) || trip.billingStatus === 'BILLED' || trip.billingStatus === 'PAID'"
+                    class="rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer h-4 w-4 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                  />
+                </td>
+
                 <!-- Col 1: Timeline -->
                 <td class="font-mono text-xs whitespace-nowrap">
                   <div class="flex flex-col space-y-0.5">
@@ -401,7 +437,7 @@ import { ReportExportService } from '../../core/services/report-export.service';
 
               <!-- Empty State in Table -->
               <tr *ngIf="filteredTrips().length === 0">
-                <td colspan="7" class="py-12 text-center">
+                <td colspan="8" class="py-12 text-center">
                   <app-empty-state
                     title="No Completed Trips Found"
                     description="No completed operational trips match your current filter, search criteria, or date range."
@@ -412,8 +448,182 @@ import { ReportExportService } from '../../core/services/report-export.service';
               </tr>
             </tbody>
 
-
           </table>
+        </div>
+      </div>
+
+      <!-- ── FLOATING BATCH ACTION BAR ─────────────────────────────────────── -->
+      <div *ngIf="selectedTripIds().size > 0" 
+           class="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-6 animate-fade-in-up">
+        <div class="flex items-center gap-3">
+          <span class="badge badge-brand text-xs font-mono font-bold py-1 px-2.5">
+            {{ selectedTripIds().size }} Trips Selected
+          </span>
+          <span class="text-xs text-slate-300 font-medium">
+            {{ selectedTripsTonnage() | number:'1.2-2' }} MT • ₱{{ selectedTripsPayable() | number:'1.2-2' }}
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button 
+            type="button" 
+            (click)="clearSelection()"
+            class="btn-xs text-slate-400 hover:text-white px-2 py-1 cursor-pointer">
+            Clear
+          </button>
+          <button 
+            type="button"
+            (click)="openCreateBatchModal()"
+            class="btn-primary text-xs h-8 px-3.5 inline-flex items-center gap-1.5 rounded-xl font-semibold shadow-xs cursor-pointer bg-emerald-600 hover:bg-emerald-700">
+            <span class="material-symbols-outlined text-[16px]">receipt_long</span>
+            <span>Create Billing Batch (SOA)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ── CREATE BILLING BATCH (SOA) MODAL ───────────────────────────── -->
+      <div *ngIf="isCreateBatchModalOpen()" appModalTeleport class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
+        <div class="card bg-white w-full max-w-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+          
+          <!-- Modal Header -->
+          <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600">
+                <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+              </div>
+              <div>
+                <h3 class="text-base font-semibold text-slate-900 tracking-tight">Create Statement of Account (SOA)</h3>
+                <p class="text-xs text-slate-500 font-medium">Generate official Cargill Billing Summary for selected trips</p>
+              </div>
+            </div>
+            <button (click)="closeCreateBatchModal()" type="button" class="text-slate-400 hover:text-slate-700 cursor-pointer p-1">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+
+          <!-- Modal Body -->
+          <div class="p-6 space-y-5 overflow-y-auto flex-1">
+            
+            <!-- Summary Metrics Cards -->
+            <div class="grid grid-cols-3 gap-3">
+              <div class="card p-3 bg-blue-50/50 border border-blue-100">
+                <span class="text-[10px] font-bold text-blue-900 uppercase tracking-wider block">Selected Trips</span>
+                <span class="text-lg font-bold text-blue-950 font-mono">{{ selectedTripIds().size }} Trips</span>
+                <span class="text-[11px] text-blue-700 block mt-0.5">{{ selectedTripsTonnage() | number:'1.2-2' }} MT ({{ selectedTripsBags() | number }} Bags)</span>
+              </div>
+
+              <div class="card p-3 bg-slate-50 border border-slate-200">
+                <span class="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">Gross Freight</span>
+                <span class="text-lg font-bold text-slate-900 font-mono">₱{{ selectedTripsFreight() | number:'1.2-2' }}</span>
+                <span class="text-[11px] text-slate-500 block mt-0.5">+ ₱{{ selectedTripsReroute() | number:'1.2-2' }} Re-route</span>
+              </div>
+
+              <div class="card p-3 bg-emerald-50/60 border border-emerald-200">
+                <span class="text-[10px] font-bold text-emerald-900 uppercase tracking-wider block">Total Payable</span>
+                <span class="text-lg font-bold text-emerald-950 font-mono">₱{{ selectedTripsPayable() | number:'1.2-2' }}</span>
+                <span class="text-[11px] text-emerald-700 block mt-0.5">Net Billing Amount</span>
+              </div>
+            </div>
+
+            <!-- Form Fields -->
+            <div class="space-y-4">
+              
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- SA/ Billing Summary No. -->
+                <div>
+                  <label class="form-label">SA / Billing Summary No. <span class="text-rose-500">*</span></label>
+                  <input 
+                    type="text" 
+                    [ngModel]="batchBillingNumber()" 
+                    (ngModelChange)="batchBillingNumber.set($event)"
+                    placeholder="e.g. 111, 1B, 101_B"
+                    class="form-input text-xs font-mono font-bold"
+                  />
+                  <span class="form-hint">Reference number on Cargill billing summary</span>
+                </div>
+
+                <!-- Billing Date -->
+                <div>
+                  <label class="form-label">Billing Date <span class="text-rose-500">*</span></label>
+                  <input 
+                    type="date" 
+                    [ngModel]="batchDate()" 
+                    (ngModelChange)="batchDate.set($event)"
+                    class="form-input text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <!-- Customer Company Name -->
+              <div>
+                <label class="form-label">Customer Company Name</label>
+                <input 
+                  type="text" 
+                  [ngModel]="batchClient()" 
+                  (ngModelChange)="batchClient.set($event)"
+                  class="form-input text-xs font-semibold"
+                />
+                <span class="form-hint">Plant Address: {{ batchAddress() }} • {{ batchTin() }}</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Terms of Payment -->
+                <div>
+                  <label class="form-label">Terms of Payment</label>
+                  <input 
+                    type="text" 
+                    [ngModel]="batchTerms()" 
+                    (ngModelChange)="batchTerms.set($event)"
+                    class="form-input text-xs font-semibold"
+                  />
+                </div>
+
+                <!-- Remarks / Notes -->
+                <div>
+                  <label class="form-label">Remarks / Special Charges (Optional)</label>
+                  <input 
+                    type="text" 
+                    [ngModel]="batchRemarks()" 
+                    (ngModelChange)="batchRemarks.set($event)"
+                    placeholder="e.g. Via roro Max at 18mt per trip"
+                    class="form-input text-xs"
+                  />
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+
+          <!-- Modal Footer -->
+          <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
+            <button (click)="closeCreateBatchModal()" type="button" class="btn-secondary text-xs px-3.5 py-2 cursor-pointer font-semibold rounded-xl">
+              Cancel
+            </button>
+
+            <div class="flex items-center gap-2">
+              <!-- Download Excel Preview -->
+              <button 
+                type="button" 
+                (click)="downloadBatchExcelPreview()"
+                class="btn-secondary text-xs px-3.5 py-2 cursor-pointer font-semibold rounded-xl inline-flex items-center gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50">
+                <span class="material-symbols-outlined text-[16px] text-emerald-600">table_chart</span>
+                <span>Preview Excel</span>
+              </button>
+
+              <!-- Create & Mark as BILLED -->
+              <button 
+                type="button" 
+                (click)="submitBatchAsBilled()"
+                [disabled]="isSubmittingBatch() || !batchBillingNumber().trim()"
+                class="btn-primary text-xs px-4 py-2 cursor-pointer font-semibold rounded-xl inline-flex items-center gap-1.5 bg-brand-600 text-white shadow-xs">
+                <span *ngIf="isSubmittingBatch()" class="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                <span *ngIf="!isSubmittingBatch()" class="material-symbols-outlined text-[16px]">send</span>
+                <span>Create &amp; Mark as BILLED</span>
+              </button>
+            </div>
+          </div>
+
         </div>
       </div>
 
@@ -431,7 +641,133 @@ export class CompletedTripsComponent {
   private router = inject(Router);
   dispatchStore = inject(DispatchStore);
   fleetStore = inject(FleetStore);
+  billingStore = inject(BillingStore);
   private reportExportService = inject(ReportExportService);
+
+  // Batch Selection State
+  selectedTripIds = signal<Set<string>>(new Set<string>());
+  isCreateBatchModalOpen = signal<boolean>(false);
+  isSubmittingBatch = signal<boolean>(false);
+
+  // Create Batch Form Fields
+  batchBillingNumber = signal<string>('');
+  batchClient = signal<string>('Cargill Philippines, Inc - Pulilan Plant');
+  batchAddress = signal<string>('Bo. Dampol 1st, Pulilan, Bulacan');
+  batchTin = signal<string>('TIN No: 000-110-659-006');
+  batchDate = signal<string>(new Date().toISOString().split('T')[0]);
+  batchTerms = signal<string>('30 days');
+  batchRemarks = signal<string>('');
+
+  selectedTrips = computed(() => {
+    const ids = this.selectedTripIds();
+    return this.completedTrips().filter(t => ids.has(t.id));
+  });
+
+  selectedTripsTonnage = computed(() => {
+    return this.selectedTrips().reduce((sum, t) => sum + Number(t.tonnage || (t as any).cargo?.tonnage || (t as any).weightTons || 0), 0);
+  });
+
+  selectedTripsBags = computed(() => {
+    return this.selectedTrips().reduce((sum, t) => sum + Number((t as any).bagCount || (t as any).cargo?.bagCount || 0), 0);
+  });
+
+  selectedTripsFreight = computed(() => {
+    return this.selectedTrips().reduce((sum, t) => sum + this.getGrossFreight(t), 0);
+  });
+
+  selectedTripsReroute = computed(() => {
+    return this.selectedTrips().reduce((sum, t) => {
+      const isReroute = (t as any).rerouteFeeApplied === true;
+      const fee = Number((t as any).rerouteFee ?? (t as any).pricing?.rerouteFee ?? 0);
+      return sum + (isReroute ? 3600 : fee);
+    }, 0);
+  });
+
+  selectedTripsPayable = computed(() => {
+    return this.selectedTripsFreight() + this.selectedTripsReroute();
+  });
+
+  isAllSelected = computed(() => {
+    const unbilledTrips = this.filteredTrips().filter(t => !this.billingStore.isTripInActiveBilling(t.id) && t.billingStatus !== 'BILLED' && t.billingStatus !== 'PAID');
+    if (unbilledTrips.length === 0) return false;
+    const selected = this.selectedTripIds();
+    return unbilledTrips.every(t => selected.has(t.id));
+  });
+
+  toggleSelectAll() {
+    const unbilledTrips = this.filteredTrips().filter(t => !this.billingStore.isTripInActiveBilling(t.id) && t.billingStatus !== 'BILLED' && t.billingStatus !== 'PAID');
+    const selected = new Set(this.selectedTripIds());
+    if (this.isAllSelected()) {
+      unbilledTrips.forEach(t => selected.delete(t.id));
+    } else {
+      unbilledTrips.forEach(t => selected.add(t.id));
+    }
+    this.selectedTripIds.set(selected);
+  }
+
+  toggleTripSelection(tripId: string) {
+    const selected = new Set(this.selectedTripIds());
+    if (selected.has(tripId)) {
+      selected.delete(tripId);
+    } else {
+      selected.add(tripId);
+    }
+    this.selectedTripIds.set(selected);
+  }
+
+  clearSelection() {
+    this.selectedTripIds.set(new Set());
+  }
+
+  openCreateBatchModal() {
+    if (this.selectedTripIds().size === 0) return;
+    const nextNum = (this.billingStore.batches().length + 101).toString();
+    this.batchBillingNumber.set(nextNum);
+    this.batchDate.set(new Date().toISOString().split('T')[0]);
+    this.batchTerms.set('30 days');
+    this.batchRemarks.set('');
+    this.isCreateBatchModalOpen.set(true);
+  }
+
+  closeCreateBatchModal() {
+    this.isCreateBatchModalOpen.set(false);
+  }
+
+  async submitBatchAsBilled() {
+    if (this.selectedTripIds().size === 0) return;
+    this.isSubmittingBatch.set(true);
+    try {
+      const batch = await this.billingStore.createBatch({
+        trips: this.selectedTrips() as any,
+        billingNumber: this.batchBillingNumber(),
+        client: this.batchClient(),
+        customerAddress: this.batchAddress(),
+        customerTin: this.batchTin(),
+        creationDate: this.batchDate(),
+        terms: this.batchTerms(),
+        remarks: this.batchRemarks(),
+        status: 'BILLED'
+      });
+      await CargillBillingExcelBuilder.buildAndDownload(batch, this.selectedTrips() as any);
+      this.clearSelection();
+      this.closeCreateBatchModal();
+    } finally {
+      this.isSubmittingBatch.set(false);
+    }
+  }
+
+  async downloadBatchExcelPreview() {
+    const dummyBatch: any = {
+      billingNumber: this.batchBillingNumber() || 'PREVIEW',
+      client: this.batchClient(),
+      customerAddress: this.batchAddress(),
+      customerTin: this.batchTin(),
+      creationDate: this.batchDate(),
+      terms: this.batchTerms(),
+      totalPayable: this.selectedTripsPayable()
+    };
+    await CargillBillingExcelBuilder.buildAndDownload(dummyBatch, this.selectedTrips() as any);
+  }
 
   isFlagModalOpen = signal<boolean>(false);
   selectedTripToFlag = signal<TripDispatch | null>(null);

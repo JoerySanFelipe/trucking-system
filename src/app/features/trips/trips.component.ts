@@ -196,8 +196,8 @@ import { ReportExportService } from '../../core/services/report-export.service';
 
       <!-- ── ONGOING TRIPS DATA TABLE (8-COLUMN OPERATIONS LAYOUT) ─────────── -->
       <div class="card overflow-hidden border border-slate-200 shadow-2xs">
-        <div class="overflow-x-auto max-w-full">
-          <table class="data-table w-full min-w-[1050px]">
+        <div tabindex="0" role="region" aria-label="Ongoing trips table" class="overflow-x-auto max-w-full">
+          <table class="data-table w-full min-w-[840px] xl:min-w-full">
             <thead>
               <tr>
                 <!-- Col 1: Dispatch Date (11%) -->

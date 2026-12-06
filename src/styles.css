@@ -63,6 +63,7 @@
 html {
   scroll-behavior: smooth;
   height: 100%;
+  scroll-padding-top: calc(4rem + env(safe-area-inset-top, 0px));
 }
 
 body {
@@ -72,6 +73,7 @@ body {
   margin: 0;
   padding: 0;
   height: 100%;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -1000,4 +1002,86 @@ input:checked + .toggle-slider:before {
 .font-extrabold {
   font-weight: 700 !important;
 }
+
+/* ─────────────────────────────────────────────────────────────
+   TABLET & MOBILE RESPONSIVENESS + TOUCH ERGONOMICS
+   Priority: Tablet Landscape (1024px–1279px) + Portrait & Mobile
+───────────────────────────────────────────────────────────── */
+
+/* Smooth momentum touch scrolling on horizontal table/tab containers */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Responsive Data Table Density below Desktop (< 1280px) so columns fit Tablet Landscape */
+@media (max-width: 1279px) {
+  .data-table thead th {
+    padding: 0.625rem 0.75rem;
+    font-size: 0.65rem;
+  }
+
+  .data-table tbody td {
+    padding: 0.6875rem 0.75rem;
+  }
+
+  .card-header {
+    padding: 0.875rem 1rem;
+  }
+
+  .card-body {
+    padding: 1rem;
+  }
+
+  .card-footer {
+    padding: 0.75rem 1rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .data-table thead th,
+  .data-table tbody td {
+    padding: 0.625rem 0.625rem;
+  }
+}
+
+/* Touch Screen Target Adaptation (iPad, Android Tablet, Touch Screens) */
+@media (pointer: coarse) {
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger,
+  .btn-success,
+  .btn-warning,
+  .btn-ghost {
+    min-block-size: 2.5rem; /* 40px comfortable touch height */
+  }
+
+  .btn-sm {
+    min-block-size: 2.375rem !important; /* 38px */
+    padding: 0.4375rem 0.875rem !important;
+  }
+
+  .btn-xs {
+    min-block-size: 2.25rem !important; /* 36px */
+    padding: 0.375rem 0.6875rem !important;
+  }
+
+  .form-input {
+    min-block-size: 2.5rem; /* 40px */
+  }
+
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+}
+
+/* Prevent iPadOS / iOS Safari unwanted auto-zoom on form field tap (< 16px triggers zoom) */
+@media (pointer: coarse) and (max-width: 1024px) {
+  input.form-input,
+  select.form-input,
+  textarea.form-input {
+    font-size: max(1rem, 16px);
+  }
+}
+
 

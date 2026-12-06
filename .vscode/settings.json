@@ -6,5 +6,7 @@
     "html": "html",
     "typescript": "typescript",
     "css": "css"
-  }
+  },
+  "terminal.integrated.enablePersistentSessions": false,
+  "terminal.integrated.defaultProfile.windows": "PowerShell"
 }

@@ -2,7 +2,19 @@ export type RateType = 'PER_TON' | 'FLAT_RATE';
 
 export type TripStatus = 'DISPATCHED' | 'IN_TRANSIT' | 'PENDING_LIQUIDATION' | 'FOR_REVIEW' | 'COMPLETED' | 'BILLED' | 'ARRIVED' | 'POD_SUBMITTED';
 
-export type BillingStatus = 'READY_TO_BILL' | 'IN_BILLING' | 'SUBMITTED' | 'VERIFIED' | 'FOR_REVIEW' | 'UNBILLED_FOLLOWUP';
+export type BillingStatus = 
+  | 'UNBILLED'
+  | 'READY_TO_BILL' 
+  | 'DRAFT'
+  | 'IN_BILLING' 
+  | 'BILLED' 
+  | 'RECEIVED' 
+  | 'PAID' 
+  | 'SHORT_PAID'
+  | 'SUBMITTED' 
+  | 'VERIFIED' 
+  | 'FOR_REVIEW' 
+  | 'UNBILLED_FOLLOWUP';
 
 export type PODStatus = 'PENDING' | 'APPROVED' | 'FLAGGED_BLURRY';
 
@@ -57,6 +69,9 @@ export interface TripPayroll {
   driverSalary: number;
   helperSalary: number;
   totalCrewPayroll: number;
+  driverPayrollStatus?: 'UNPAID' | 'PAID';
+  driverPaidAt?: string | null;
+  driverPayoutId?: string | null;
 }
 
 export interface TripCashLedger {
@@ -140,6 +155,9 @@ export interface Trip {
   dieselExpenses?: number;
   driverSalary?: number;
   helperSalary?: number;
+  driverPayrollStatus?: 'UNPAID' | 'PAID';
+  driverPaidAt?: string | null;
+  driverPayoutId?: string | null;
   cohEntries?: COHEntry[];
   previousTripBalance?: DriverLastTripBalance;
   previousCarryover?: {

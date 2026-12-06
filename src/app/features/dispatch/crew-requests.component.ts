@@ -172,6 +172,28 @@ import { RateType, RouteTag, PendingDriverSubmission } from '../../core/models/t
                   />
                 </div>
 
+                <!-- Route Preset Selector (Full Span) -->
+                <div class="md:col-span-2">
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="form-label !mb-0">Route Preset (From Central Rates Matrix)</label>
+                    <span class="badge text-[10px]" [ngClass]="routeTag === 'FRONTLOAD' ? 'badge-brand' : 'badge-neutral'">
+                      {{ routeTag === 'FRONTLOAD' ? '🔵 Frontload' : '🟣 Backload' }}
+                    </span>
+                  </div>
+                  <select 
+                    name="selectedRoutePreset"
+                    [(ngModel)]="selectedRoutePreset"
+                    (ngModelChange)="onRoutePresetChange($event)"
+                    class="form-input text-xs font-semibold cursor-pointer">
+                    <option value="" disabled>-- Select Route from Matrix --</option>
+                    <option *ngFor="let r of ratesStore.activeRoutes()" [value]="r.id">
+                      {{ r.origin }} → {{ r.destination }} 
+                      ({{ r.rateType === 'PER_TON' ? '₱' + (r.baseRate | number:'1.2-2') + '/T' : '₱' + (r.baseRate | number:'1.2-2') + ' Flat' }} • Driver Pay: ₱{{ r.driverSalary | number:'1.2-2' }})
+                    </option>
+                    <option value="CUSTOM">⚡ Custom Route...</option>
+                  </select>
+                </div>
+
                 <!-- Origin -->
                 <div>
                   <label class="form-label">Origin (FROM) <span class="text-rose-500">*</span></label>
@@ -180,13 +202,14 @@ import { RateType, RouteTag, PendingDriverSubmission } from '../../core/models/t
                     [(ngModel)]="selectedOriginPreset"
                     (change)="onOriginSelect()"
                     class="form-input text-xs font-semibold cursor-pointer mb-2">
-                    <option *ngFor="let opt of originOptions" [value]="opt">{{ opt }}</option>
+                    <option *ngFor="let opt of originOptions()" [value]="opt">{{ opt }}</option>
                   </select>
                   <input 
                     *ngIf="selectedOriginPreset === 'CUSTOM'"
                     type="text" 
                     name="origin"
                     [(ngModel)]="origin"
+                    (input)="lookupRouteAndRates()"
                     required
                     placeholder="Enter custom origin..."
                     class="form-input text-xs font-semibold"
@@ -202,13 +225,14 @@ import { RateType, RouteTag, PendingDriverSubmission } from '../../core/models/t
                     (change)="onDestinationSelect()"
                     required
                     class="form-input text-xs font-semibold cursor-pointer mb-2">
-                    <option *ngFor="let opt of destinationOptions" [value]="opt">{{ opt }}</option>
+                    <option *ngFor="let opt of destinationOptions()" [value]="opt">{{ opt }}</option>
                   </select>
                   <input 
                     *ngIf="selectedDestinationPreset === 'CUSTOM'"
                     type="text" 
                     name="destination"
                     [(ngModel)]="destination"
+                    (input)="lookupRouteAndRates()"
                     required
                     placeholder="Enter custom destination..."
                     class="form-input text-xs font-semibold"
@@ -237,7 +261,6 @@ import { RateType, RouteTag, PendingDriverSubmission } from '../../core/models/t
                       step="0.01"
                       name="truckRate"
                       [(ngModel)]="truckRate"
-                      (input)="autoCalcSalaries()"
                       required
                       class="form-input text-xs font-mono font-semibold pl-7"
                     />
@@ -245,7 +268,7 @@ import { RateType, RouteTag, PendingDriverSubmission } from '../../core/models/t
                 </div>
 
                 <!-- Scale Weight -->
-                <div class="md:col-span-2">
+                <div>
                   <label class="form-label">Scale Weight (Tons) <span class="text-rose-500">*</span></label>
                   <div class="relative">
                     <input 
@@ -254,7 +277,7 @@ import { RateType, RouteTag, PendingDriverSubmission } from '../../core/models/t
                       min="0"
                       name="weight"
                       [(ngModel)]="weight"
-                      (input)="validateTonnage(); autoCalcSalaries()"
+                      (input)="validateTonnage()"
                       required
                       class="form-input text-xs font-mono font-semibold pr-12"
                       [class.is-error]="!!tonnageError()"
@@ -265,6 +288,22 @@ import { RateType, RouteTag, PendingDriverSubmission } from '../../core/models/t
                     <span class="material-symbols-outlined text-[13px]">warning</span>
                     <span>{{ tonnageError() }}</span>
                   </p>
+                </div>
+
+                <!-- Driver Trip Salary -->
+                <div>
+                  <label class="form-label">Driver Trip Pay (₱) <span class="text-rose-500">*</span></label>
+                  <div class="relative">
+                    <span class="absolute left-3.5 top-2.5 font-bold text-slate-400 text-xs">₱</span>
+                    <input 
+                      type="number" 
+                      step="0.01"
+                      name="driverSalary"
+                      [(ngModel)]="driverSalary"
+                      required
+                      class="form-input text-xs font-mono font-bold pl-7 text-emerald-700"
+                    />
+                  </div>
                 </div>
                 
               </div>
@@ -298,24 +337,17 @@ export class CrewRequestsComponent implements OnInit {
   
   selectedRequest = signal<PendingDriverSubmission | null>(null);
 
-  originOptions = [
-    'Subic Port',
-    'Cargill Pulilan Feeds Mill',
-    'Cargill Iloilo Facility',
-    'Manila International Container Terminal (MICT)',
-    'Batangas Port',
-    'CUSTOM'
-  ];
+  originOptions = computed<string[]>(() => {
+    const list = this.ratesStore.activeRoutes().map(r => r.origin);
+    return Array.from(new Set(list)).concat(['CUSTOM']);
+  });
 
-  destinationOptions = [
-    'Cargill Pulilan Feeds Mill',
-    'Subic Port',
-    'Cargill Iloilo Facility',
-    'Manila International Container Terminal (MICT)',
-    'Batangas Port',
-    'CUSTOM'
-  ];
+  destinationOptions = computed<string[]>(() => {
+    const list = this.ratesStore.activeRoutes().map(r => r.destination);
+    return Array.from(new Set(list)).concat(['CUSTOM']);
+  });
 
+  selectedRoutePreset = 'route-subic-pulilan';
   selectedOriginPreset = 'Subic Port';
   selectedDestinationPreset = 'Cargill Pulilan Feeds Mill';
 
@@ -342,8 +374,8 @@ export class CrewRequestsComponent implements OnInit {
   foodExpenses?: number;
   dieselExpenses?: number;
 
-  driverSalary = 0;
-  helperSalary = 1500;
+  driverSalary = 2500;
+  helperSalary = 0;
 
   tonnageError = signal<string>('');
 
@@ -376,7 +408,7 @@ export class CrewRequestsComponent implements OnInit {
     this.foodExpenses = req.foodExpenses;
     this.dieselExpenses = req.dieselExpenses;
 
-    this.autoCalcSalaries();
+    this.lookupRouteAndRates();
   }
 
   calculatedFreightCharge = computed(() => {
@@ -389,6 +421,27 @@ export class CrewRequestsComponent implements OnInit {
     );
   });
 
+  onRoutePresetChange(routeId: string) {
+    this.selectedRoutePreset = routeId;
+    if (!routeId || routeId === 'CUSTOM') {
+      this.selectedOriginPreset = 'CUSTOM';
+      this.selectedDestinationPreset = 'CUSTOM';
+      return;
+    }
+    const matched = this.ratesStore.activeRoutes().find(r => r.id === routeId);
+    if (matched) {
+      this.origin = matched.origin;
+      this.destination = matched.destination;
+      this.selectedOriginPreset = matched.origin;
+      this.selectedDestinationPreset = matched.destination;
+      this.rateType = matched.rateType;
+      this.truckRate = matched.baseRate;
+      this.routeTag = matched.routeTag;
+      this.driverSalary = matched.driverSalary || 0;
+      this.helperSalary = 0;
+    }
+  }
+
   onOriginSelect() {
     this.origin = this.selectedOriginPreset !== 'CUSTOM' ? this.selectedOriginPreset : '';
     this.lookupRouteAndRates();
@@ -400,30 +453,23 @@ export class CrewRequestsComponent implements OnInit {
   }
 
   lookupRouteAndRates() {
-    if (this.destination.includes('Manila') || this.destination.includes('Port')) {
-      this.routeTag = 'BACKLOAD';
-    } else {
-      this.routeTag = 'FRONTLOAD';
-    }
-
     const matched = this.ratesStore.findRoute(this.origin, this.destination);
     if (matched) {
+      this.selectedRoutePreset = matched.id;
       this.rateType = matched.rateType;
       this.truckRate = matched.baseRate;
       this.routeTag = matched.routeTag;
-      if (matched.driverSalary && matched.driverSalary > 0) {
-        this.driverSalary = matched.driverSalary;
-      }
+      this.driverSalary = matched.driverSalary || 0;
       this.helperSalary = 0;
     } else {
-      this.autoCalcSalaries();
+      this.selectedRoutePreset = 'CUSTOM';
+      if (this.destination.toLowerCase().includes('manila') || this.destination.toLowerCase().includes('port')) {
+        this.routeTag = 'BACKLOAD';
+      } else {
+        this.routeTag = 'FRONTLOAD';
+      }
+      this.helperSalary = 0;
     }
-  }
-
-  autoCalcSalaries() {
-    const gross = this.calculatedFreightCharge();
-    this.driverSalary = Math.round(gross * 0.10);
-    this.helperSalary = 1500;
   }
 
   validateTonnage() {

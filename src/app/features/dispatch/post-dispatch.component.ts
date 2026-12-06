@@ -235,6 +235,24 @@ import { formatAppDate, appDateToIso } from '../../core/utils/date-formatter';
           </div>
 
           <div class="space-y-4">
+            <!-- Row 0: Quick Route Preset Selector -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="form-label !mb-0">Quick Route Preset</label>
+                <span class="form-hint text-[11px]">1-click auto-fill from Central Rates Matrix</span>
+              </div>
+              <select 
+                [ngModel]="selectedRoutePresetId()"
+                (ngModelChange)="onSelectRoutePreset($event)"
+                class="form-input text-xs font-semibold cursor-pointer">
+                <option value="">-- Choose from Master Rates &amp; Routes Matrix --</option>
+                <option *ngFor="let r of ratesStore.activeRoutes()" [value]="r.id">
+                  {{ r.origin }} → {{ r.destination }} 
+                  ({{ r.rateType === 'PER_TON' ? '₱' + (r.baseRate | number:'1.2-2') + '/T' : '₱' + (r.baseRate | number:'1.2-2') + ' Flat' }} • Driver Pay: ₱{{ r.driverSalary | number:'1.2-2' }})
+                </option>
+              </select>
+            </div>
+
             <!-- Row 1: Origin & Destination -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <!-- Searchable Origin Combobox -->
@@ -704,6 +722,7 @@ export class PostDispatchComponent implements OnInit {
   selectedDriver = '';
   selectedHelper = '';
   
+  selectedRoutePresetId = signal<string>('');
   origin = signal<string>('');
   destination = signal<string>('');
   routeTag: RouteTag = 'FRONTLOAD';
@@ -757,6 +776,7 @@ export class PostDispatchComponent implements OnInit {
     this.selectedPlate.set('');
     this.selectedDriver = '';
     this.selectedHelper = '';
+    this.selectedRoutePresetId.set('');
     this.origin.set('');
     this.destination.set('');
     this.routeTag = 'FRONTLOAD';
@@ -838,6 +858,23 @@ export class PostDispatchComponent implements OnInit {
     this.applyCarryover.update(v => !v);
   }
 
+  onSelectRoutePreset(routeId: string) {
+    this.selectedRoutePresetId.set(routeId);
+    if (!routeId) return;
+    const matched = this.ratesStore.activeRoutes().find(r => r.id === routeId);
+    if (matched) {
+      this.origin.set(matched.origin);
+      this.destination.set(matched.destination);
+      this.rateType.set(matched.rateType);
+      this.truckRate.set(matched.baseRate);
+      this.routeTag = matched.routeTag;
+      if (matched.driverSalary && matched.driverSalary > 0) {
+        this.driverSalary.set(matched.driverSalary);
+      }
+      this.helperSalary.set(0);
+    }
+  }
+
   onRouteChanged() {
     const orig = (this.origin() || '').trim();
     const dest = (this.destination() || '').trim();
@@ -845,6 +882,7 @@ export class PostDispatchComponent implements OnInit {
 
     const matched = this.ratesStore.findRoute(orig, dest);
     if (matched) {
+      this.selectedRoutePresetId.set(matched.id);
       this.rateType.set(matched.rateType);
       this.truckRate.set(matched.baseRate);
       this.routeTag = matched.routeTag;

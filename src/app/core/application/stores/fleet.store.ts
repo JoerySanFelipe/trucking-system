@@ -303,10 +303,29 @@ export class FleetStore {
     return this.crew().find(c => c.name.trim().toLowerCase() === name.trim().toLowerCase());
   }
 
+  static computeRemainingCA(ca: CashAdvanceRecord): number {
+    if (!ca || ca.status === 'DEDUCTED' || ca.status === 'PAID') return 0;
+    if (ca.remainingBalance !== undefined && ca.remainingBalance !== null) {
+      return Math.max(0, Math.round(Number(ca.remainingBalance) * 100) / 100);
+    }
+    const orig = Number(ca.amount) || 0;
+    const ded = Number(ca.deductedAmount) || 0;
+    return Math.max(0, Math.round((orig - ded) * 100) / 100);
+  }
+
   async addCashAdvance(crewId: string, record: Omit<CashAdvanceRecord, 'id'>): Promise<CashAdvanceRecord> {
+    const cleanAmount = Math.max(0, Math.round((Number(record.amount) || 0) * 100) / 100);
     const newRecord: CashAdvanceRecord = {
-      ...record,
-      id: `ca_${Date.now()}_${record.date}`
+      id: `ca_${Date.now()}_${record.date}`,
+      amount: cleanAmount,
+      deductedAmount: 0,
+      remainingBalance: cleanAmount,
+      date: record.date,
+      reason: record.reason || 'Personal cash advance',
+      status: record.status || 'UNPAID',
+      ...(record.channel ? { channel: record.channel } : {}),
+      ...(record.referenceNumber ? { referenceNumber: record.referenceNumber } : {}),
+      ...(record.deductedOnTripNumber ? { deductedOnTripNumber: record.deductedOnTripNumber } : {})
     };
 
     let updatedList: CashAdvanceRecord[] = [];
@@ -346,24 +365,84 @@ export class FleetStore {
   }
 
   async recordSalaryPayment(crewId: string, record: Omit<CrewSalaryRecord, 'id'>): Promise<CrewSalaryRecord> {
-    const newRecord: CrewSalaryRecord = {
-      ...record,
-      id: `sal_${Date.now()}_${record.date}`
+    const cleanRecord: CrewSalaryRecord = {
+      id: `sal_${Date.now()}_${record.date}`,
+      tripNumber: record.tripNumber,
+      grossPay: Math.round((Number(record.grossPay) || 0) * 100) / 100,
+      caDeduction: Math.round((Number(record.caDeduction) || 0) * 100) / 100,
+      amount: Math.round((Number(record.amount) || 0) * 100) / 100,
+      status: record.status || 'PAID',
+      date: record.date,
+      ...(record.tloNumber ? { tloNumber: record.tloNumber } : {}),
+      ...(record.tripIds && record.tripIds.length > 0 ? { tripIds: record.tripIds } : {}),
+      ...(record.periodLabel ? { periodLabel: record.periodLabel } : {}),
+      ...(record.periodFrom ? { periodFrom: record.periodFrom } : {}),
+      ...(record.periodTo ? { periodTo: record.periodTo } : {}),
+      ...(record.payoutChannel ? { payoutChannel: record.payoutChannel } : {}),
+      ...(record.referenceNumber ? { referenceNumber: record.referenceNumber } : {}),
+      ...(record.notes ? { notes: record.notes } : {}),
+      ...(record.receiptImage ? { receiptImage: record.receiptImage } : {})
     };
 
-    let updatedList: CrewSalaryRecord[] = [];
+    let updatedSalaries: CrewSalaryRecord[] = [];
+    let updatedCashAdvances: CashAdvanceRecord[] = [];
+    const now = new Date().toISOString();
+
     this.crew.update(list =>
       list.map(c => {
         if (c.id === crewId) {
-          updatedList = [newRecord, ...(c.salaries || [])];
-          return { ...c, salaries: updatedList };
+          updatedSalaries = [cleanRecord, ...(c.salaries || [])];
+          const currentCAs = [...(c.cashAdvances || [])];
+
+          // Apply FIFO Cash Advance deduction (oldest unpaid/partial CA first)
+          let toDeduct = cleanRecord.caDeduction;
+          if (toDeduct > 0 && currentCAs.length > 0) {
+            const activeIndices = currentCAs
+              .map((ca, index) => ({ ca, index }))
+              .filter(({ ca }) => FleetStore.computeRemainingCA(ca) > 0)
+              .sort((a, b) => (a.ca.date || '').localeCompare(b.ca.date || ''));
+
+            for (const { index } of activeIndices) {
+              if (toDeduct <= 0) break;
+              const target = currentCAs[index];
+              const avail = FleetStore.computeRemainingCA(target);
+              const applied = Math.round(Math.min(avail, toDeduct) * 100) / 100;
+              const prevDeducted = Number(target.deductedAmount) || 0;
+              const newDeducted = Math.round((prevDeducted + applied) * 100) / 100;
+              const origAmount = Number(target.amount) || 0;
+              const newRemaining = Math.max(0, Math.round((origAmount - newDeducted) * 100) / 100);
+
+              currentCAs[index] = {
+                ...target,
+                deductedAmount: newDeducted,
+                remainingBalance: newRemaining,
+                status: newRemaining <= 0 ? 'DEDUCTED' : 'PARTIAL',
+                lastDeductedDate: cleanRecord.date,
+                ...(cleanRecord.tripNumber ? { deductedOnTripNumber: cleanRecord.tripNumber } : {})
+              };
+
+              toDeduct = Math.max(0, Math.round((toDeduct - applied) * 100) / 100);
+            }
+          }
+
+          updatedCashAdvances = currentCAs;
+          return {
+            ...c,
+            salaries: updatedSalaries,
+            cashAdvances: updatedCashAdvances,
+            updatedAt: now
+          };
         }
         return c;
       })
     );
 
-    await this.firestore.updateDocument('crew', crewId, { salaries: updatedList });
-    return newRecord;
+    await this.firestore.updateDocument('crew', crewId, {
+      salaries: updatedSalaries,
+      cashAdvances: updatedCashAdvances,
+      updatedAt: now
+    });
+    return cleanRecord;
   }
 
   getDriverCOHBalance(driverIdOrName: string): { amount: number; type: 'OVERAGE' | 'SHORTAGE' | 'BALANCED'; lastTripId?: string; lastTloNumber?: string } | null {

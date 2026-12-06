@@ -7,8 +7,8 @@ import { TmsService } from '../../core/services/tms.service';
 import { ReconciliationStore } from '../../core/application/stores/reconciliation.store';
 import { BillingStore } from '../../core/application/stores/billing.store';
 import { DispatchStore } from '../../core/application/stores/dispatch.store';
-import { ReconciliationSession, ClientStatement, ClientStatementLine, TripDispatch, ReconciliationException } from '../../core/models';
-
+import { ReconciliationSession, ClientStatement, ClientStatementLine, TripDispatch, ReconciliationException, BillingBatch } from '../../core/models';
+import { CargillBillingExcelBuilder } from '../../core/infrastructure/export';
 import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.directive';
 
 @Component({
@@ -19,7 +19,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
     <div class="w-full space-y-6 animate-fade-in-up pb-12" *ngIf="session()">
       
       <!-- Persistent Header -->
-      <div class="flex items-center justify-between border-b border-slate-200 pb-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-4">
         <div>
           <div class="flex items-center gap-3 mb-1">
             <a routerLink="/reconciliation-workspace" class="text-sm font-medium text-brand-600 hover:text-brand-800 transition-colors">
@@ -37,6 +37,15 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
           <p class="text-sm text-slate-500 mt-1">
             {{ session()?.client }} &bull; {{ session()?.billingPeriod }} &bull; Created {{ session()?.createdAt | date:'medium' }}
           </p>
+        </div>
+
+        <div class="flex items-center gap-2" *ngIf="unpaidPorbidoTrips().length > 0">
+          <button 
+            (click)="openExhibitModal()" 
+            class="btn-primary bg-teal-700 hover:bg-teal-800 text-white text-xs px-4 py-2 font-bold shadow-sm inline-flex items-center gap-1.5 cursor-pointer">
+            <span class="material-symbols-outlined text-[16px]">library_add</span>
+            <span>Create Exhibit Billing ({{ unpaidPorbidoTrips().length }} Unpaid)</span>
+          </button>
         </div>
       </div>
 
@@ -74,6 +83,29 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
             <div class="text-2xl font-bold text-rose-700">{{ unresolvedCount() }} <span class="text-sm font-normal text-rose-600">issues</span></div>
           </div>
 
+        </div>
+
+        <!-- Exhibit Opportunity Banner -->
+        <div *ngIf="unpaidPorbidoTrips().length > 0" class="card p-5 bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+              <span class="material-symbols-outlined text-[22px]">library_add</span>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-teal-950 uppercase tracking-wide">Exhibit Billing Resolution Available</h3>
+              <p class="text-xs text-teal-800 mt-0.5">
+                {{ unpaidPorbidoTrips().length }} unbilled / missing TLOs detected totalling 
+                <strong class="font-mono">₱{{ uncollectedFreightTotal() | number:'1.2-2' }}</strong>. 
+                Generate a supplementary Exhibit Statement of Account (SOA) to bill Cargill for omitted deliveries.
+              </p>
+            </div>
+          </div>
+          <button 
+            (click)="openExhibitModal()" 
+            class="btn-primary bg-teal-700 hover:bg-teal-800 text-white text-xs px-4 py-2 font-bold shadow-sm inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
+            <span class="material-symbols-outlined text-[16px]">post_add</span>
+            <span>Create Exhibit Billing (SOA)</span>
+          </button>
         </div>
 
         <div class="card p-6">
@@ -148,7 +180,6 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr *ngFor="let exc of exceptions()" class="hover:bg-slate-50/30 transition-colors">
-                
                 <!-- Porbido Side -->
                 <td class="p-4 border-r border-slate-100 align-top">
                   <div *ngIf="exc.porbidoTrip" class="space-y-1">
@@ -197,7 +228,6 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
                     </div>
                   </div>
                 </td>
-
               </tr>
             </tbody>
           </table>
@@ -207,6 +237,29 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
       <!-- TAB CONTENT: EXCEPTIONS -->
       <div *ngIf="activeTab() === 'exceptions'" class="space-y-4 animate-fade-in">
         
+        <!-- Exhibit Billing Action Banner -->
+        <div *ngIf="unpaidPorbidoTrips().length > 0" class="card p-5 bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+              <span class="material-symbols-outlined text-[22px]">library_add</span>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-teal-950 uppercase tracking-wide">Exhibit Billing Resolution</h3>
+              <p class="text-xs text-teal-800 mt-0.5">
+                {{ unpaidPorbidoTrips().length }} unbilled / missing TLOs detected totalling 
+                <strong class="font-mono">₱{{ uncollectedFreightTotal() | number:'1.2-2' }}</strong>. 
+                Generate a supplementary Exhibit Statement of Account (SOA) to bill Cargill for omitted deliveries.
+              </p>
+            </div>
+          </div>
+          <button 
+            (click)="openExhibitModal()" 
+            class="btn-primary bg-teal-700 hover:bg-teal-800 text-white text-xs px-4 py-2 font-bold shadow-sm inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
+            <span class="material-symbols-outlined text-[16px]">post_add</span>
+            <span>Create Exhibit Billing (SOA)</span>
+          </button>
+        </div>
+
         <div *ngIf="actionableExceptions().length === 0" class="card p-12 text-center border-dashed border-2">
           <span class="material-symbols-outlined text-[48px] text-emerald-500 mx-auto mb-3">task_alt</span>
           <h3 class="text-lg font-bold text-slate-800">No Exceptions Found</h3>
@@ -295,6 +348,152 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
       </div>
 
     </div>
+
+    <!-- CREATE EXHIBIT BILLING MODAL -->
+    <div *ngIf="isExhibitModalOpen()" appModalTeleport class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+      <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" (click)="closeExhibitModal()"></div>
+      <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-6">
+        <div (click)="$event.stopPropagation()" class="relative transform bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden my-auto text-left animate-scale-in flex flex-col max-h-[90vh]">
+          
+          <!-- Modal Header -->
+          <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-teal-50/70">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-teal-700 text-[24px]">library_add</span>
+              <div>
+                <h2 class="text-base font-bold text-teal-950 uppercase tracking-wide">Create Exhibit Billing (SOA)</h2>
+                <p class="text-xs text-teal-800">Supplementary statement for omitted / unpaid deliveries</p>
+              </div>
+            </div>
+            <button (click)="closeExhibitModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+          </div>
+
+          <!-- Success Screen (Post-Creation) -->
+          <div *ngIf="createdExhibitBatch() as exh" class="p-8 text-center space-y-5 animate-fade-in">
+            <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+              <span class="material-symbols-outlined text-[36px]">check_circle</span>
+            </div>
+            <div>
+              <h3 class="text-lg font-bold text-slate-900">Exhibit Statement Created &amp; Downloaded!</h3>
+              <p class="text-xs text-slate-500 mt-1">
+                Statement <strong class="font-mono text-brand-700">{{ exh.billingNumber }}</strong> has been registered with status <strong>BILLED</strong>.
+                The official Cargill Excel (.xlsx) file was generated and downloaded.
+              </p>
+            </div>
+            <div class="flex justify-center gap-3 pt-2">
+              <button (click)="closeExhibitModal()" class="btn-secondary text-xs px-4 py-2">Close</button>
+              <a [routerLink]="['/printed-billing', exh.id]" (click)="closeExhibitModal()" class="btn-primary text-xs px-5 py-2 font-bold shadow-sm">
+                View Exhibit Statement
+              </a>
+            </div>
+          </div>
+
+          <!-- Creation Form -->
+          <div *ngIf="!createdExhibitBatch()" class="p-6 overflow-y-auto space-y-6">
+            
+            <!-- Summary Strip -->
+            <div class="grid grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Target Client</div>
+                <div class="font-bold text-slate-800 truncate">{{ session()?.client }}</div>
+              </div>
+              <div class="text-center">
+                <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Selected Deliveries</div>
+                <div class="font-bold font-mono text-slate-900">{{ selectedExhibitTripCount() }} of {{ unpaidPorbidoTrips().length }} TLOs</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Exhibit Freight Total</div>
+                <div class="font-bold font-mono text-emerald-700 text-sm">₱{{ selectedExhibitFreightTotal() | number:'1.2-2' }}</div>
+              </div>
+            </div>
+
+            <!-- Form Particulars -->
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="form-label">Exhibit SA / Billing Summary No. <span class="text-rose-500">*</span></label>
+                <input 
+                  type="text" 
+                  [ngModel]="exhibitBillingNumber()" 
+                  (ngModelChange)="exhibitBillingNumber.set($event)"
+                  class="form-input w-full text-xs font-mono font-bold" 
+                  placeholder="e.g. EXH-111 or 111-B"
+                />
+              </div>
+              <div>
+                <label class="form-label">Billing Date <span class="text-rose-500">*</span></label>
+                <input 
+                  type="date" 
+                  [ngModel]="exhibitDate()" 
+                  (ngModelChange)="exhibitDate.set($event)"
+                  class="form-input w-full text-xs font-semibold" 
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="form-label">Terms &amp; Adjustment Notes</label>
+              <input 
+                type="text" 
+                [ngModel]="exhibitRemarks()" 
+                (ngModelChange)="exhibitRemarks.set($event)"
+                class="form-input w-full text-xs" 
+                placeholder="Remarks (e.g. Supplementary billing for skipped TLOs in Statement Reconciliation)"
+              />
+            </div>
+
+            <!-- Trip Selection Checklist -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-bold text-slate-700 uppercase tracking-wider">Select Unbilled / Omitted Trips</label>
+                <button 
+                  type="button" 
+                  (click)="toggleSelectAllExhibitTrips()" 
+                  class="text-[11px] font-bold text-teal-700 hover:underline cursor-pointer">
+                  {{ areAllExhibitTripsSelected() ? 'Deselect All' : 'Select All' }}
+                </button>
+              </div>
+
+              <div class="max-h-48 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
+                <div 
+                  *ngFor="let trip of unpaidPorbidoTrips()" 
+                  (click)="toggleExhibitTrip(trip.id)"
+                  class="p-2.5 flex items-center justify-between hover:bg-slate-50 cursor-pointer text-xs transition-colors"
+                  [ngClass]="selectedExhibitTripIds().has(trip.id) ? 'bg-teal-50/50' : ''">
+                  <div class="flex items-center gap-2.5">
+                    <input 
+                      type="checkbox" 
+                      [checked]="selectedExhibitTripIds().has(trip.id)" 
+                      (click)="$event.stopPropagation()"
+                      (change)="toggleExhibitTrip(trip.id)"
+                      class="rounded text-teal-600 focus:ring-teal-500 h-4 w-4"
+                    />
+                    <div>
+                      <div class="font-mono font-bold text-slate-800">TLO #{{ trip.tloNumber }} • {{ trip.plateNumber }}</div>
+                      <div class="text-[10px] text-slate-400">{{ trip.origin }} ➔ {{ trip.destination }} ({{ trip.tonnage }}T)</div>
+                    </div>
+                  </div>
+                  <div class="font-mono font-bold text-emerald-700">
+                    ₱{{ (trip.totalFreightCharge || trip.pricing?.grossFreight || 0) | number:'1.2-2' }}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Modal Footer -->
+          <div *ngIf="!createdExhibitBatch()" class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+            <button (click)="closeExhibitModal()" class="btn-secondary px-4 py-2 text-xs font-bold cursor-pointer">Cancel</button>
+            <button 
+              (click)="confirmCreateExhibitBilling()" 
+              [disabled]="selectedExhibitTripCount() === 0 || !exhibitBillingNumber().trim() || isCreatingExhibit()"
+              class="btn-primary bg-teal-700 hover:bg-teal-800 px-5 py-2 text-xs font-bold shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+              <span class="material-symbols-outlined text-[16px]">download</span>
+              <span>{{ isCreatingExhibit() ? 'Generating...' : 'Create & Download Cargill Excel' }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
     
     <!-- RESOLUTION MODAL -->
     <div *ngIf="selectedException()" appModalTeleport class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
@@ -347,7 +546,7 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
                 </div>
               </div>
               
-              <!-- NOTES / REASON (Required for Dispute/Adjustment, Optional otherwise) -->
+              <!-- NOTES / REASON -->
               <div *ngIf="resolveAction()">
                 <label class="block text-sm font-bold text-slate-700 mb-2">
                   {{ resolveAction() === 'DISPUTED' ? 'Dispute Reason & Evidence (Required)' : (resolveAction() === 'ADJUSTMENT' ? 'Adjustment Reason (Required)' : 'Notes (Optional)') }}
@@ -425,7 +624,53 @@ export class ReconciliationSessionDetailComponent implements OnInit {
     };
   });
 
-  // Modal State
+  // ── EXHIBIT BILLING PROPERTIES & SIGNALS ────────────────────────────────────
+  isExhibitModalOpen = signal(false);
+  isCreatingExhibit = signal(false);
+  createdExhibitBatch = signal<BillingBatch | null>(null);
+
+  selectedExhibitTripIds = signal<Set<string>>(new Set());
+  exhibitBillingNumber = signal('');
+  exhibitDate = signal(new Date().toISOString().split('T')[0]);
+  exhibitTerms = signal('30 days');
+  exhibitRemarks = signal('Exhibit Billing for unbilled/unpaid TLOs from Statement Reconciliation');
+
+  // Compute eligible unpaid Porbido trips (MISSING_IN_CLIENT or AMOUNT_MISMATCH)
+  unpaidPorbidoTrips = computed(() => {
+    const list: TripDispatch[] = [];
+    const seen = new Set<string>();
+    for (const exc of this.exceptions()) {
+      if (exc.porbidoTrip && (exc.type === 'MISSING_IN_CLIENT' || exc.type === 'AMOUNT_MISMATCH')) {
+        if (!seen.has(exc.porbidoTrip.id)) {
+          seen.add(exc.porbidoTrip.id);
+          list.push(exc.porbidoTrip);
+        }
+      }
+    }
+    return list;
+  });
+
+  uncollectedFreightTotal = computed(() => {
+    return this.unpaidPorbidoTrips().reduce((sum, t) => sum + (Number(t.totalFreightCharge || t.pricing?.grossFreight || 0) || 0), 0);
+  });
+
+  selectedExhibitTrips = computed(() => {
+    const ids = this.selectedExhibitTripIds();
+    return this.unpaidPorbidoTrips().filter(t => ids.has(t.id));
+  });
+
+  selectedExhibitTripCount = computed(() => this.selectedExhibitTrips().length);
+
+  selectedExhibitFreightTotal = computed(() => {
+    return this.selectedExhibitTrips().reduce((sum, t) => sum + (Number(t.totalFreightCharge || t.pricing?.grossFreight || 0) || 0), 0);
+  });
+
+  areAllExhibitTripsSelected = computed(() => {
+    const unpaid = this.unpaidPorbidoTrips();
+    return unpaid.length > 0 && unpaid.every(t => this.selectedExhibitTripIds().has(t.id));
+  });
+
+  // Modal State for Normal Single Exception Resolution
   selectedException = signal<ReconciliationException | null>(null);
   resolveAction = signal<'ACCEPT_PORBIDO' | 'ACCEPT_CLIENT' | 'ADJUSTMENT' | 'DISPUTED' | null>(null);
   resolveNotes = signal<string>('');
@@ -437,7 +682,6 @@ export class ReconciliationSessionDetailComponent implements OnInit {
       const id = params.get('id');
       if (id) {
         this.sessionId.set(id);
-        // Execute Matching Engine securely
         this.tmsService.runMatchingEngine(id);
       }
     });
@@ -467,6 +711,103 @@ export class ReconciliationSessionDetailComponent implements OnInit {
     }
   }
 
+  // ── EXHIBIT BILLING MODAL ACTIONS ──────────────────────────────────────────
+  openExhibitModal() {
+    const unpaid = this.unpaidPorbidoTrips();
+    this.selectedExhibitTripIds.set(new Set(unpaid.map(t => t.id)));
+    this.exhibitDate.set(new Date().toISOString().split('T')[0]);
+    this.createdExhibitBatch.set(null);
+    this.isCreatingExhibit.set(false);
+
+    // Derive Exhibit Number from the original billing batch
+    const s = this.session();
+    const origBatchId = s?.porbidoBillingIds?.[0];
+    const origBatch = origBatchId ? this.billingStore.getBatchById(origBatchId) : null;
+    const baseNumber = origBatch?.billingNumber || '101';
+    this.exhibitBillingNumber.set(`EXH-${baseNumber}`);
+
+    this.isExhibitModalOpen.set(true);
+  }
+
+  closeExhibitModal() {
+    this.isExhibitModalOpen.set(false);
+    this.createdExhibitBatch.set(null);
+    this.isCreatingExhibit.set(false);
+  }
+
+  toggleExhibitTrip(tripId: string) {
+    this.selectedExhibitTripIds.update(set => {
+      const next = new Set(set);
+      if (next.has(tripId)) {
+        next.delete(tripId);
+      } else {
+        next.add(tripId);
+      }
+      return next;
+    });
+  }
+
+  toggleSelectAllExhibitTrips() {
+    if (this.areAllExhibitTripsSelected()) {
+      this.selectedExhibitTripIds.set(new Set());
+    } else {
+      this.selectedExhibitTripIds.set(new Set(this.unpaidPorbidoTrips().map(t => t.id)));
+    }
+  }
+
+  async confirmCreateExhibitBilling() {
+    const selectedTrips = this.selectedExhibitTrips();
+    if (selectedTrips.length === 0 || !this.exhibitBillingNumber().trim()) return;
+
+    this.isCreatingExhibit.set(true);
+    try {
+      const s = this.session();
+      const origBatchId = s?.porbidoBillingIds?.[0];
+      const origBatch = origBatchId ? this.billingStore.getBatchById(origBatchId) : null;
+
+      const newBatch = await this.billingStore.createBatch({
+        trips: selectedTrips,
+        billingNumber: this.exhibitBillingNumber().trim(),
+        client: s?.client || origBatch?.client || 'Cargill Philippines, Inc - Pulilan Plant',
+        customerAddress: origBatch?.customerAddress || 'Bo. Dampol 1st, Pulilan, Bulacan',
+        customerTin: origBatch?.customerTin || 'TIN No: 000-110-659-006',
+        billingPeriod: s?.billingPeriod || origBatch?.billingPeriod || new Date().toISOString().split('T')[0],
+        creationDate: this.exhibitDate(),
+        terms: this.exhibitTerms(),
+        remarks: this.exhibitRemarks(),
+        status: 'BILLED',
+        isExhibit: true,
+        exhibitReferenceBatchId: origBatchId
+      });
+
+      // Automatically download official pixel-perfect Cargill Excel file
+      await CargillBillingExcelBuilder.buildAndDownload(newBatch, selectedTrips as any);
+
+      // Mark the corresponding exceptions as resolved under Exhibit Billing
+      const selectedIds = new Set(selectedTrips.map(t => t.id));
+      for (const exc of this.exceptions()) {
+        if (exc.porbidoTrip && selectedIds.has(exc.porbidoTrip.id) && exc.status === 'OPEN') {
+          try {
+            this.tmsService.resolveReconciliationException(
+              exc.id,
+              'ADJUSTMENT',
+              `Enclosed in Exhibit Billing Statement #${newBatch.billingNumber}`,
+              { type: 'POSITIVE', amount: Number(exc.porbidoTrip.totalFreightCharge || 0) }
+            );
+          } catch {}
+        }
+      }
+
+      this.createdExhibitBatch.set(newBatch);
+    } catch (err) {
+      console.error('Failed to create exhibit billing:', err);
+      alert('Failed to generate exhibit billing.');
+    } finally {
+      this.isCreatingExhibit.set(false);
+    }
+  }
+
+  // ── NORMAL SINGLE RESOLUTION MODAL ─────────────────────────────────────────
   openResolveModal(exc: ReconciliationException) {
     this.selectedException.set(exc);
     this.resolveAction.set(null);

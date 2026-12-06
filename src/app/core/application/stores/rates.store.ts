@@ -140,7 +140,12 @@ export class RatesStore {
     const cleanDest = destination.trim().toLowerCase();
 
     return this.routes().find(r => {
-      const matchOrigin = r.origin.toLowerCase() === cleanOrig;
+      const targetOrig = r.origin.toLowerCase();
+      const matchOrigin = targetOrig === cleanOrig ||
+        (cleanOrig.includes('subic') && targetOrig.includes('subic')) ||
+        (cleanOrig.includes('pulilan') && targetOrig.includes('pulilan')) ||
+        (cleanOrig.includes('iloilo') && targetOrig.includes('iloilo'));
+
       const targetDest = r.destination.toLowerCase();
       const matchDest = targetDest === cleanDest ||
         (cleanDest.includes('manila') && targetDest.includes('manila')) ||

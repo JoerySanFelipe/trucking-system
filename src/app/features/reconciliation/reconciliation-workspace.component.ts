@@ -97,8 +97,8 @@ import { ReconciliationStore } from '../../core/application/stores/reconciliatio
         <div class="card p-0 overflow-hidden">
           <div class="bg-slate-50 px-5 py-4 border-b border-slate-200 flex justify-between items-center">
             <div>
-              <h2 class="text-sm font-bold text-slate-800">3. Porbido Submitted Billings</h2>
-              <p class="text-[11px] text-slate-500">Only SUBMITTED billings are eligible.</p>
+              <h2 class="text-sm font-bold text-slate-800">3. Porbido Finalized Billings</h2>
+              <p class="text-[11px] text-slate-500">BILLED, RECEIVED, and PAID statements eligible for reconciliation.</p>
             </div>
             <span class="badge bg-slate-200 text-slate-700">{{ eligibleBillings().length }} records</span>
           </div>
@@ -118,7 +118,7 @@ import { ReconciliationStore } from '../../core/application/stores/reconciliatio
                 </div>
                 <div class="text-right">
                   <div class="text-sm font-mono font-bold text-slate-900">₱{{ b.grossFreight | number:'1.2-2' }}</div>
-                  <span class="badge bg-emerald-100 text-emerald-700 mt-1">SUBMITTED</span>
+                  <span class="badge bg-emerald-100 text-emerald-800 font-semibold mt-1">{{ b.status }}</span>
                 </div>
               </div>
             </div>

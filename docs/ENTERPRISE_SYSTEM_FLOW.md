@@ -244,12 +244,16 @@
 
 ### Stage 12: Crew Payroll & Settlement (`/payroll`, `/reports`)
 
-- **Pure Engine**: `FinanceCalculator.calculateCrewNetPay(...)`
-- **Data Models**: `CrewSalaryRecord[]`, `CashAdvanceRecord[]`
+- **Pure Engine**: `FinanceCalculator.calculateCrewNetPay(...)` & `FleetStore.computeRemainingCA(...)`
+- **Data Models**: `CrewSalaryRecord[]`, `CashAdvanceRecord[]`, `TripPayroll` (`driverPayrollStatus: 'UNPAID' | 'PAID'`)
+- **Settlement Controls**:
+  - **Drivers**: Per-trip route rate with individual `UNPAID` / `PAID` trip tracking (supporting Weekly Friday cut-offs and multi-week accrued/"ipon" trips without double-counting).
+  - **Helpers**: Continuous daily wage (`dailyRate × daysWorked`) with cut-off settlement tracking.
+  - **Cash Advances (Bale)**: FIFO partial or full deduction updating `deductedAmount`, `remainingBalance`, and `PARTIAL` / `DEDUCTED` status in `/crew`.
 - **Three-Box Liquidation Invariant (Box 2 & 3)**:
   $$\text{Net Salary Payable} = \text{Gross Base Pay} - \text{Cash Advance Deductions}$$
   $$\text{Net Company Income} = \text{Gross Freight Revenue} - (\text{Total Trip Cost} + \text{Crew Payroll})$$
-- **Output**: Individual payslips with optional remittance proof image (CASH as default) and 3-Box settlement reports.
+- **Output**: Official A6 payslip PDF vouchers and full ledger audit trail.
 
 ---
 

@@ -9,6 +9,7 @@ import {
   deleteDoc, 
   getDocs, 
   onSnapshot, 
+  writeBatch,
   DocumentData, 
   Unsubscribe 
 } from 'firebase/firestore';
@@ -107,6 +108,27 @@ export class FirestoreAdapterService {
       console.log(`[FirestoreAdapter] Updated '${collectionName}/${docId}' in Cloud Firestore.`);
     } catch (err: any) {
       console.error(`[FirestoreAdapter] Error updating '${collectionName}/${docId}':`, err);
+    }
+  }
+
+  /**
+   * Atomically updates multiple documents in a single Firestore batch write
+   */
+  async batchUpdateDocuments(
+    collectionName: string,
+    updates: { id: string; data: Partial<DocumentData> }[]
+  ): Promise<void> {
+    if (!updates || updates.length === 0) return;
+    try {
+      const batch = writeBatch(this.db);
+      for (const item of updates) {
+        const docRef = doc(this.db, collectionName, item.id);
+        batch.update(docRef, this.cleanForFirestore(item.data));
+      }
+      await batch.commit();
+      console.log(`[FirestoreAdapter] Batch updated ${updates.length} docs in '${collectionName}'.`);
+    } catch (err: any) {
+      console.error(`[FirestoreAdapter] Error in batchUpdateDocuments on '${collectionName}':`, err);
     }
   }
 

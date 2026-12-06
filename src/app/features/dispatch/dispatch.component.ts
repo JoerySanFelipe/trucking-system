@@ -4,7 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { FleetStore } from '../../core/application/stores/fleet.store';
 import { DispatchStore } from '../../core/application/stores/dispatch.store';
-import { COHEntry } from '../../core/models/tms.models';
+import { RatesStore } from '../../core/application/stores/rates.store';
+import { COHEntry, RateType, RouteTag } from '../../core/models/tms.models';
 import { TmsService } from '../../core/services/tms.service';
 import { ModalComponent } from '../../shared/ui-kit/modal/modal.component';
 import { CurrencyFieldComponent } from '../../shared/ui-kit/currency-field/currency-field.component';
@@ -242,11 +243,140 @@ import { ActionModalComponent, ActionModalStep } from '../../shared/ui-kit/actio
           </div>
         </div>
 
-        <!-- ── 2ND BOX: CASH & ALLOWANCE ───────────────────────────────────── -->
+        <!-- ── 2ND BOX: ROUTE & HAULING TARIFF ────────────────────────────── -->
         <div class="card p-5 space-y-4 border border-slate-200">
           <div class="pb-2.5 border-b border-slate-100 flex items-center justify-between">
             <span class="badge badge-brand text-xs font-semibold gap-1.5 py-1 px-2.5">
               <span class="w-4 h-4 rounded-full bg-brand-600 text-white flex items-center justify-center text-[10px] font-bold font-mono">2</span>
+              <span>Route &amp; Tariff</span>
+            </span>
+            <span *ngIf="routeTag()" class="badge text-[11px] font-semibold"
+                  [ngClass]="routeTag() === 'FRONTLOAD' ? 'badge-brand' : 'badge-neutral'">
+              {{ routeTag() === 'FRONTLOAD' ? '🔵 Frontload' : '🟣 Backload' }}
+            </span>
+          </div>
+
+          <div class="space-y-3.5">
+            <!-- Route Preset Dropdown -->
+            <div>
+              <label class="form-label">
+                Select Route Preset <span class="text-rose-500">*</span>
+              </label>
+              <select 
+                name="selectedRouteId"
+                [ngModel]="selectedRouteId()"
+                (ngModelChange)="onRouteChange($event)"
+                required
+                class="form-input text-xs font-semibold cursor-pointer">
+                <option value="" disabled>-- Select Route from Matrix --</option>
+                <option *ngFor="let r of ratesStore.activeRoutes()" [value]="r.id">
+                  {{ r.origin }} → {{ r.destination }} 
+                  ({{ r.rateType === 'PER_TON' ? '₱' + (r.baseRate | number:'1.2-2') + '/T' : '₱' + (r.baseRate | number:'1.2-2') + ' Flat' }})
+                </option>
+                <option value="CUSTOM">⚡ Custom Route...</option>
+              </select>
+            </div>
+
+            <!-- Origin & Destination Inputs -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="form-label">
+                  Origin (FROM) <span class="text-rose-500">*</span>
+                </label>
+                <input 
+                  type="text" 
+                  name="origin"
+                  [ngModel]="origin()"
+                  (ngModelChange)="origin.set($event)"
+                  [readonly]="selectedRouteId() !== 'CUSTOM'"
+                  [class.bg-slate-50]="selectedRouteId() !== 'CUSTOM'"
+                  required
+                  placeholder="e.g. Subic Port"
+                  class="form-input text-xs font-semibold"
+                />
+              </div>
+
+              <div>
+                <label class="form-label">
+                  Destination (TO) <span class="text-rose-500">*</span>
+                </label>
+                <input 
+                  type="text" 
+                  name="destination"
+                  [ngModel]="destination()"
+                  (ngModelChange)="destination.set($event)"
+                  [readonly]="selectedRouteId() !== 'CUSTOM'"
+                  [class.bg-slate-50]="selectedRouteId() !== 'CUSTOM'"
+                  required
+                  placeholder="e.g. Cargill Pulilan Feeds Mill"
+                  class="form-input text-xs font-semibold"
+                />
+              </div>
+            </div>
+
+            <!-- Rate Scheme, Customer Tariff & Driver Standard Trip Pay -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <!-- Rate Scheme -->
+              <div>
+                <label class="form-label">Rate Scheme</label>
+                <select 
+                  name="rateType"
+                  [ngModel]="rateType()"
+                  (ngModelChange)="rateType.set($event)"
+                  [disabled]="selectedRouteId() !== 'CUSTOM'"
+                  [class.bg-slate-50]="selectedRouteId() !== 'CUSTOM'"
+                  class="form-input text-xs font-semibold cursor-pointer">
+                  <option value="PER_TON">Per-Ton (₱/T)</option>
+                  <option value="FLAT_RATE">Flat Rate (Fixed ₱)</option>
+                </select>
+              </div>
+
+              <!-- Customer Base Rate -->
+              <div>
+                <label class="form-label">
+                  Customer Tariff ({{ rateType() === 'PER_TON' ? '₱/Ton' : 'Fixed ₱' }})
+                </label>
+                <div class="relative">
+                  <span class="absolute left-3 top-2 font-bold text-slate-400 text-xs">₱</span>
+                  <input 
+                    type="number"
+                    step="0.01"
+                    name="baseRate"
+                    [ngModel]="baseRate()"
+                    (ngModelChange)="baseRate.set($event)"
+                    [readonly]="selectedRouteId() !== 'CUSTOM'"
+                    [class.bg-slate-50]="selectedRouteId() !== 'CUSTOM'"
+                    class="form-input text-xs font-mono font-bold pl-6"
+                  />
+                </div>
+              </div>
+
+              <!-- Driver Trip Salary -->
+              <div>
+                <label class="form-label">Driver Trip Pay</label>
+                <div class="relative">
+                  <span class="absolute left-3 top-2 font-bold text-slate-400 text-xs">₱</span>
+                  <input 
+                    type="number"
+                    step="0.01"
+                    name="driverSalary"
+                    [ngModel]="driverSalary()"
+                    (ngModelChange)="driverSalary.set($event)"
+                    [readonly]="selectedRouteId() !== 'CUSTOM'"
+                    [class.bg-slate-50]="selectedRouteId() !== 'CUSTOM'"
+                    class="form-input text-xs font-mono font-bold pl-6 text-emerald-700"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── 3RD BOX: CASH & ALLOWANCE ───────────────────────────────────── -->
+        <div class="card p-5 space-y-4 border border-slate-200">
+          <div class="pb-2.5 border-b border-slate-100 flex items-center justify-between">
+            <span class="badge badge-brand text-xs font-semibold gap-1.5 py-1 px-2.5">
+              <span class="w-4 h-4 rounded-full bg-brand-600 text-white flex items-center justify-center text-[10px] font-bold font-mono">3</span>
               <span>Cash &amp; Allowance</span>
             </span>
           </div>
@@ -316,7 +446,7 @@ import { ActionModalComponent, ActionModalStep } from '../../shared/ui-kit/actio
         <button
           type="button"
           (click)="requestSubmitPreDispatch()"
-          [disabled]="!selectedPlate() || !dispatchDate || computedAssignedDriver() === 'Unassigned' || !!tloError()"
+          [disabled]="!selectedPlate() || !dispatchDate || computedAssignedDriver() === 'Unassigned' || !origin() || !destination() || !!tloError()"
           class="btn-primary btn-sm gap-2 cursor-pointer inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
           <span class="material-symbols-outlined text-[18px]">local_shipping</span>
           <span>Dispatch</span>
@@ -340,6 +470,7 @@ import { ActionModalComponent, ActionModalStep } from '../../shared/ui-kit/actio
 export class DispatchComponent implements OnInit {
   fleetStore = inject(FleetStore);
   dispatchStore = inject(DispatchStore);
+  ratesStore = inject(RatesStore);
   tmsService = inject(TmsService);
   router = inject(Router);
 
@@ -356,6 +487,16 @@ export class DispatchComponent implements OnInit {
   tloNumber = '';
   dispatchDate = '';
   selectedPlate = signal<string>('');
+
+  // Route & Tariff Form State
+  selectedRouteId = signal<string>('route-subic-pulilan');
+  client = signal<string>('Cargill Philippines, Inc.');
+  origin = signal<string>('Subic Port');
+  destination = signal<string>('Cargill Pulilan Feeds Mill');
+  routeTag = signal<RouteTag>('FRONTLOAD');
+  rateType = signal<RateType>('PER_TON');
+  baseRate = signal<number>(1100);
+  driverSalary = signal<number>(2500);
   
   // Starting Cash Advance signal
   startingAdvance = signal<number | null>(null);
@@ -456,6 +597,22 @@ export class DispatchComponent implements OnInit {
     this.tloError.set('');
   }
 
+  onRouteChange(routeId: string) {
+    this.selectedRouteId.set(routeId);
+    if (!routeId || routeId === 'CUSTOM') {
+      return;
+    }
+    const matched = this.ratesStore.activeRoutes().find(r => r.id === routeId);
+    if (matched) {
+      this.origin.set(matched.origin);
+      this.destination.set(matched.destination);
+      this.routeTag.set(matched.routeTag);
+      this.rateType.set(matched.rateType);
+      this.baseRate.set(matched.baseRate);
+      this.driverSalary.set(matched.driverSalary);
+    }
+  }
+
   resetForm() {
     this.bookingNumber = '';
     this.tloNumber = '';
@@ -464,6 +621,25 @@ export class DispatchComponent implements OnInit {
     this.startingAdvance.set(null);
     this.applyCarryover.set(true);
     this.tloError.set('');
+
+    const firstRoute = this.ratesStore.activeRoutes()[0];
+    if (firstRoute) {
+      this.selectedRouteId.set(firstRoute.id);
+      this.origin.set(firstRoute.origin);
+      this.destination.set(firstRoute.destination);
+      this.routeTag.set(firstRoute.routeTag);
+      this.rateType.set(firstRoute.rateType);
+      this.baseRate.set(firstRoute.baseRate);
+      this.driverSalary.set(firstRoute.driverSalary);
+    } else {
+      this.selectedRouteId.set('route-subic-pulilan');
+      this.origin.set('Subic Port');
+      this.destination.set('Cargill Pulilan Feeds Mill');
+      this.routeTag.set('FRONTLOAD');
+      this.rateType.set('PER_TON');
+      this.baseRate.set(1100);
+      this.driverSalary.set(2500);
+    }
   }
 
   onSubmitPreDispatch(): void {
@@ -473,7 +649,7 @@ export class DispatchComponent implements OnInit {
   requestSubmitPreDispatch(): void {
     this.validateTLO();
     const driverName = this.computedAssignedDriver();
-    if (!this.selectedPlate() || !this.dispatchDate || driverName === 'Unassigned' || !!this.tloError()) {
+    if (!this.selectedPlate() || !this.dispatchDate || driverName === 'Unassigned' || !this.origin() || !this.destination() || !!this.tloError()) {
       return;
     }
     this.saveStep.set('CONFIRM');
@@ -517,14 +693,17 @@ export class DispatchComponent implements OnInit {
       const cleanTlo = this.tloNumber.trim() ? (Number(this.tloNumber.trim().replace(/\D/g, '')) || this.tloNumber.trim()) : '';
 
       const newTrip = await this.dispatchStore.addTrip({
-        client: '',
+        client: this.client() || 'Cargill Philippines, Inc.',
         bookingNumber: this.bookingNumber.trim(),
         tloNumber: cleanTlo,
         tripNumber: cleanTripNum,
         dispatchedDate: this.dispatchDate,
-        originFrom: '',
-        destinationTo: '',
-        routeTag: 'FRONTLOAD',
+        originFrom: this.origin(),
+        destinationTo: this.destination(),
+        routeTag: this.routeTag(),
+        rateType: this.rateType(),
+        baseRate: this.baseRate(),
+        truckRate: this.baseRate(),
         truck: {
           plateNumber: this.selectedPlate(),
           driver: {
@@ -548,12 +727,12 @@ export class DispatchComponent implements OnInit {
         plateNumber: this.selectedPlate(),
         driverName: driverName,
         helperName: helperName !== 'Unassigned' ? helperName : '',
-        origin: '',
-        destination: '',
+        origin: this.origin(),
+        destination: this.destination(),
         commodity: '',
         rerouteFeeApplied: false,
         extraFees: 0,
-        driverSalary: 0,
+        driverSalary: this.driverSalary(),
         helperSalary: 0,
         dispatchedAt: new Date(this.dispatchDate).toISOString(),
         status: 'DISPATCHED',

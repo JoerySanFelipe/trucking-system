@@ -17,23 +17,23 @@ export type FilterCardTheme = 'blue' | 'emerald' | 'amber' | 'coral' | 'neutral'
          (keydown.enter)="selected.emit()"
          (keydown.space)="selected.emit()"
          [ngClass]="getCardClasses()"
-         class="card p-4 relative overflow-hidden flex flex-col justify-between hover:shadow-md transition-all cursor-pointer border select-none">
+         class="card p-3 sm:p-3.5 xl:p-4 relative overflow-hidden flex flex-col justify-between hover:shadow-md active:scale-[0.99] transition-all cursor-pointer border select-none h-full">
       
       <!-- Card Header: Icon & Label -->
-      <div class="flex items-center gap-3 mb-3.5">
+      <div class="flex items-center gap-2.5 xl:gap-3 mb-2 xl:mb-3.5 min-w-0">
         <div [ngClass]="getIconContainerClasses()"
-             class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border transition-transform group-hover:scale-105 shadow-2xs">
-          <span class="material-symbols-outlined text-[22px]">{{ icon() }}</span>
+             class="w-9 h-9 xl:w-10 xl:h-10 rounded-xl flex items-center justify-center shrink-0 border transition-transform group-hover:scale-105 shadow-2xs">
+          <span class="material-symbols-outlined text-[20px] xl:text-[22px]" aria-hidden="true">{{ icon() }}</span>
         </div>
-        <span class="text-xs font-semibold text-slate-700 truncate">{{ label() }}</span>
+        <span class="text-xs font-semibold text-slate-700 leading-snug line-clamp-2">{{ label() }}</span>
       </div>
 
       <!-- Card Body: Value / Count -->
-      <div class="flex items-baseline gap-1.5 font-mono tracking-tight tabular-nums">
-        <span class="text-3xl font-medium text-[#262B35]">
+      <div class="flex items-baseline gap-1.5 font-mono tracking-tight tabular-nums min-w-0">
+        <span class="text-xl sm:text-2xl xl:text-3xl font-semibold text-[#262B35] truncate">
           <span *ngIf="isCurrency()">₱</span>{{ isCurrency() ? (value() | number:'1.0-0') : value() }}
         </span>
-        <span *ngIf="total() !== undefined && total() !== null" class="text-sm font-normal text-slate-400">
+        <span *ngIf="total() !== undefined && total() !== null" class="text-xs xl:text-sm font-normal text-slate-400 shrink-0">
           / {{ total() }}
         </span>
       </div>

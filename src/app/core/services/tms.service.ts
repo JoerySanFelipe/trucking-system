@@ -267,13 +267,13 @@ export class TmsService {
 
   async addToBillingBatch(tripId: string, saNumber: string) {
     this.dispatches.update(list =>
-      list.map(t => t.id === tripId ? { ...t, billingSaNumber: saNumber, billingStatus: 'IN_BILLING', updatedAt: new Date().toISOString() } : t)
+      list.map(t => t.id === tripId ? { ...t, billingSaNumber: saNumber, billingStatus: 'BILLED', updatedAt: new Date().toISOString() } : t)
     );
     this.logAuditAction('UPDATE', 'Billing Cycle', `Added trip ${tripId} to Billing SA #${saNumber}`);
     
     try {
       const docRef = doc(this.firebaseService.db, 'dispatches', tripId);
-      await updateDoc(docRef, { billingSaNumber: saNumber, billingStatus: 'IN_BILLING', updatedAt: new Date().toISOString() });
+      await updateDoc(docRef, { billingSaNumber: saNumber, billingStatus: 'BILLED', updatedAt: new Date().toISOString() });
     } catch (e) {}
   }
 
@@ -351,7 +351,9 @@ export class TmsService {
       tripIds,
       totalWeight,
       grossFreight,
-      status: 'DRAFT'
+      totalPayable: grossFreight,
+      sentDate: new Date().toISOString().split('T')[0],
+      status: 'BILLED'
     };
     
     this.billingBatches.update(b => [batch, ...b.filter(item => item.id !== batch.id)]);

@@ -61,6 +61,57 @@
 
 ## 📝 Change Log & Activity History
 
+### [2026-12-05] 📱 TABLET-FIRST RESPONSIVE APP SHELL, TOUCH RAIL, STICKY BACK HEADER & UNIVERSAL TOOLBAR
+
+**Scope**: Across `src/index.html`, `src/styles.css`, `src/app/app.component.ts`, `src/app/shared/components/sidebar.component.ts`, `src/app/shared/ui-kit/toolbar/toolbar.component.ts`, `src/app/shared/ui-kit/filter-card/filter-card.component.ts`, `src/app/shared/ui-kit/modal/modal.component.ts`, `src/app/features/trips/trips.component.ts`, and `src/app/features/trips/completed-trips.component.ts`:
+- **Responsive App Shell & Auto-Collapsed Tablet Touch Rail (`app.component.ts` & `sidebar.component.ts`)**:
+  - Replaced hardcoded `[style.paddingLeft]` (`14rem`) with responsive Tailwind classes (`0px` on Mobile `<768px`, `md:pl-20` `80px` Rail on Tablet `768px–1279px`, and `md:pl-56` `224px` Expanded Sidebar on Desktop `>=1280px`).
+  - Upgraded collapsed sidebar into an `80px` **Touch Icon + Label Rail** (visible mini-labels without requiring mouse hover) that auto-activates below `1280px` while retaining manual expand/collapse control and full `w-64` slide-over drawer labels on Mobile.
+- **Sticky Touch Navigation Header (`app.component.ts`)**:
+  - Integrated touch-sized `[← Back]` button (with in-app route history + parent-route fallbacks), active section/screen breadcrumb indicator, mobile drawer trigger, and quick `+ Dispatch` shortcut into the sticky header.
+- **Collision-Free Universal Toolbar & Responsive Tables/Modals (`toolbar.component.ts`, `filter-card.component.ts`, `modal.component.ts`, `styles.css`)**:
+  - Refactored `app-toolbar` into a clean 2-row responsive grid on Mobile & Tablet (Search + Actions on Row 1, horizontally scrollable Filter Pills on Row 2) expanding to a 3-column single row on wide Desktop (`2xl:`).
+  - Tuned `.data-table` cell padding below `1280px` and adjusted `Ongoing Trips` (`min-w-[840px]`) and `Completed Trips` (`min-w-[880px]`) so full tables fit cleanly inside `1024px` Tablet Landscape viewports while scrolling smoothly on Portrait/Mobile.
+  - Added `@media (pointer: coarse)` touch target sizing (`36px–40px` min-height), `90dvh` dynamic modal height, `viewport-fit=cover` safe-area support, and iPadOS 16px input auto-zoom prevention.
+
+### [2026-12-05] 🧾 PHASE 1: PAYROLL PER-TRIP PAID/UNPAID TRACKING, FIFO PARTIAL CASH ADVANCE DEDUCTION & SOP MANUAL
+
+**Scope**: Across `docs/porbido_operations_manual.pdf`, `src/app/core/models/fleet.models.ts`, `src/app/core/models/trip.models.ts`, `src/app/core/models/payroll.models.ts`, `src/app/core/infrastructure/firebase/firestore-adapter.service.ts`, `src/app/core/application/stores/fleet.store.ts`, `src/app/core/application/stores/dispatch.store.ts`, and `src/app/features/payroll/payroll.component.ts`:
+- **Official Operations Manual (`docs/porbido_operations_manual.pdf`)**:
+  - Authored and rendered 5-page print-ready corporate Standard Operating Manual (`SOP-PORBIDO-OPS-001 v1.0`) covering field-deployed fleet operations (Pangasinan garage to Cargill hubs), Messenger GC templates, ATM Imprest/Top-Up rules, e-POD & Trip Envelope surrender, Payroll/CA ledgers, Preventive Maintenance (PMS), and 30-day Cargill billing/reconciliation.
+- **FIFO Partial & Full Cash Advance Balance Deduction (`fleet.models.ts` & `fleet.store.ts`)**:
+  - Added `PARTIAL` status, `deductedAmount`, `remainingBalance`, and `lastDeductedDate` to `CashAdvanceRecord` plus `FleetStore.computeRemainingCA()`.
+  - Upgraded `FleetStore.recordSalaryPayment()` to atomically apply FIFO deductions (oldest active CA first) across `crew.cashAdvances` and persist both `salaries` and `cashAdvances` to Cloud Firestore.
+- **Per-Trip `PAID` / `UNPAID` Accrued Payroll ("Iniipong Sahod") & Weekly Friday Cut-Off (`trip.models.ts`, `dispatch.store.ts`, `payroll.component.ts`)**:
+  - Added `driverPayrollStatus` (`'UNPAID' | 'PAID'`), `driverPaidAt`, and `driverPayoutId` to `TripPayroll` and `Trip`, preserved across `initLiveSync()`, `addTrip()`, `updateTrip()`, and `serializeCleanTripForFirestore()`.
+  - Added atomic `FirestoreAdapterService.batchUpdateDocuments()` and `DispatchStore.markTripsDriverPayrollPaid()` so settled driver trips immediately lock as `PAID` and cannot be double-counted across future Friday/monthly cut-offs.
+  - Added **This Week (Fri)** (`THIS_WEEK`) Saturday-to-Friday preset and **All Unpaid (Ipon)** (`ALL_PENDING`) view, selective per-trip checkboxes inside Settle Payroll modal, and full CA Original/Deducted/Remaining + Payout Settlement History inside the Full Ledger modal.
+
+### [2026-11-13] 🗺️ RATES & ROUTES UNIFICATION ACROSS ALL DISPATCH FORMS
+
+**Scope**: Across `src/app/features/dispatch/dispatch.component.ts` (Pre-Dispatch), `src/app/features/trips/edit-trip.component.ts` (Edit Trip), `src/app/features/dispatch/crew-requests.component.ts` (Crew Floating Requests), and `src/app/features/dispatch/post-dispatch.component.ts` (Post-Dispatch):
+- **Pre-Dispatch Modal Overhaul (`dispatch.component.ts`)**:
+  - Integrated `RatesStore` into the Pre-Dispatch modal workflow.
+  - Added structured Box 2: **Route & Tariff** featuring Master Route preset dropdown, Origin/Destination inputs, Rate Scheme (₱/Ton or Flat), Customer Tariff, and Driver Standard Trip Pay.
+  - Connected `executeSavePreDispatch()` so pre-dispatched trips immediately save valid `origin`, `destination`, `originFrom`, `destinationTo`, `routeTag`, `rateType`, `baseRate`/`truckRate`, `driverSalary`, and `client`.
+  - Added button and form validation preventing dispatch without origin and destination.
+- **Edit Trip Form Synchronization (`edit-trip.component.ts`)**:
+  - Injected `RatesStore` and updated `originOptions` and `destinationOptions` to dynamically combine origins and destinations from active routes in `RatesStore` and historical dispatches.
+  - Added Quick Route Preset selector for 1-click auto-fill of Origin, Destination, Rate Scheme, Base Rate, Route Tag, and Driver Trip Pay.
+  - Added reactive `onRouteChanged()` method that aligns tariff and driver compensation when Origin or Destination are changed.
+- **Crew Floating Requests Modernization (`crew-requests.component.ts`)**:
+  - Replaced hardcoded origin and destination arrays with reactive `originOptions` and `destinationOptions` signals derived from `RatesStore.activeRoutes()`.
+  - Added Quick Route Preset dropdown with frontload/backload badges.
+  - Replaced obsolete hardcoded `10%` salary calculation and helper `₱1,500` wage with centralized `RatesStore` tariff lookup and `0` helper wage (aligning with Helper daily payroll invariant).
+  - Added Driver Trip Pay editable input in approval form.
+- **Post-Dispatch Form Streamlining (`post-dispatch.component.ts`)**:
+  - Added Quick Route Preset dropdown directly above Origin and Destination comboboxes for instantaneous 1-click auto-population from the centralized Rates matrix.
+  - Synchronized `onSelectRoutePreset()` and `onRouteChanged()` to update `selectedRoutePresetId`.
+- **Domain Authority & Resilient Route Matching (`route-registry.ts` & `rates.store.ts`)**:
+  - Added `driverSalary` to `RouteDefinition` and mapped master Cargill presets (`Subic → Pulilan` @ ₱2,500, `Pulilan → Iloilo` @ ₱15,000, `Iloilo → MCT` @ ₱10,000).
+  - Upgraded both `RouteRegistry.findRoute` and `RatesStore.findRoute` with bidirectional semantic keyword tolerance across both `origin` and `destination` (e.g. matching "Subic", "Pulilan", "Iloilo", "Manila" variations).
+- **Compiler Proof**: Verified complete build across all chunks via `npx ng build --configuration=development` with **Exit Code 0**.
+
 ### [2026-11-10] 🚚 DRIVER TRIP-RATE & HELPER DAILY-WAGE OVERHAUL + CENTRALIZED RATES MATRIX
 
 **Scope**: Across `src/app/core/models/rate.models.ts`, `src/app/core/models/payroll.models.ts`, `src/app/core/models/fleet.models.ts`, `src/app/core/application/stores/rates.store.ts`, `src/app/core/application/stores/fleet.store.ts`, `src/app/core/application/stores/auth.store.ts`, `src/app/features/rates/rates.component.ts`, `src/app/features/fleet/fleet.component.ts`, `src/app/features/payroll/payroll.component.ts`, `src/app/features/dispatch/post-dispatch.component.ts`, `src/app/features/dispatch/crew-requests.component.ts`, `src/app/features/trips/trip-details.component.ts`, `src/app/core/infrastructure/export/payslip-pdf.builder.ts`, `src/app/shared/components/sidebar.component.ts`, and `src/app/app.routes.ts`:
@@ -5974,134 +6025,5 @@ Replaced all ad-hoc "vibe-coded" utility soups, manual paddings, arbitrary hex o
       - `/dispatch/crew-requests` → `/pre-dispatch/crew-requests`
       - `/post-dispatch` → `/pre-dispatch/post-dispatch`
       - `/trips` → `/ongoing-trips`
-      - `/trips/:id` → `/trip-overview/:id` (functional parameter mapping)
-      - `/trips/:id/edit` → `/trip-overview/:id/edit`
-  - **Complete System-Wide RouterLink & Navigation Harmonization**:
-    - **Sidebar Navigation ([`sidebar.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/shared/components/sidebar.component.ts))**: Updated links and tooltips to `/pre-dispatch` and `/ongoing-trips`.
-    - **Header Navigation ([`header.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/shared/components/header.component.ts))**: Updated desktop links and labels to `Pre-Dispatch` (`/pre-dispatch`) and `Ongoing Trips` (`/ongoing-trips`).
-    - **Dashboard ([`dashboard.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dashboard/dashboard.component.ts))**: Updated `New Dispatch` links, `Review PODs` quick action, `View All Operations` link, and table row `Manage` buttons to `/trip-overview/:id`.
-    - **Ongoing Trips Console ([`trips.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trips.component.ts))**: Updated "Create New Dispatch" button to `/pre-dispatch` and `navigateToTrip` to `/trip-overview/:id`.
-    - **Trip Overview Console ([`trip-details.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trip-details.component.ts))**: Updated back links, delete trip redirect, and mark-for-billing redirect to `/ongoing-trips`, and edit trip navigation to `/trip-overview/:id/edit`.
-    - **Edit Trip Console ([`edit-trip.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/edit-trip.component.ts))**: Updated `goBack` and `onSave` redirects to `/trip-overview/:id`.
-    - **Completed Trips ([`completed-trips.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/completed-trips.component.ts))**: Updated `navigateToTrip` to `/trip-overview/:id`.
-    - **Dispatch & Post-Dispatch ([`dispatch.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/dispatch.component.ts), [`post-dispatch.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/post-dispatch.component.ts), [`crew-requests.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/crew-requests.component.ts))**: Updated back links, subroute links, and post-creation redirects to `/trip-overview/:id` and `/ongoing-trips`.
-  - **Verification**:
-    - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
-
-- **October 6, 2026 (Fleet Save Animation & Confirmation Modal Replication in Pre-Dispatch & Post-Dispatch)**:
-  - **Pattern Alignment with Fleet Management**:
-    - Inspected the 3-step action animation workflow used in [`FleetComponent`](file:///c:/kudecode/porbido-trucking/src/app/features/fleet/fleet.component.ts) powered by [`ActionModalComponent`](file:///c:/kudecode/porbido-trucking/src/app/shared/ui-kit/action-modal/action-modal.component.ts).
-    - Replicated the exact same modal sequence: `CONFIRM` prompt modal -> `SAVING` animated spinner & status shimmer -> `SUCCESS` green checkmark confirmation with clean auto-close & redirection.
-  - **Pre-Dispatch Integration ([`dispatch.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/dispatch.component.ts))**:
-    - Integrated `<app-action-modal>` teleported to viewport with `actionType="save"`, `itemType="Trip"`, and reactive `confirmItemLabel` (displaying TLO# or Plate number).
-    - Added `showSaveConfirmModal` and `saveStep` signals (`CONFIRM`, `SAVING`, `SUCCESS`).
-    - Added `requestSubmitPreDispatch()` with form validation guards before opening the confirmation dialog.
-    - Added `executeSavePreDispatch()` executing async Firestore persistence alongside 1.1s saving animation delay, 1.0s success confirmation delay, and smooth navigation to `/trip-overview/:id`.
-  - **Post-Dispatch Integration ([`post-dispatch.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/dispatch/post-dispatch.component.ts))**:
-    - Integrated `<app-action-modal>` with `actionType="save"`, `itemType="Trip"`, and `selectedPlate()` label.
-    - Added `showSaveConfirmModal` and `saveStep` signals.
-    - Converted `onSubmitPostDispatch()` into validation check and modal trigger.
-    - Added `executeSavePostDispatch()` performing complete financial calculations, ending COH adjustments, truck counter increments, 1.1s saving animation delay, 1.0s success checkmark delay, and direct automatic navigation to `/trip-overview/:id`.
-  - **Firestore Database Hard Wipe & Fresh Baseline Reset**:
-    - Executed clean hard wipe across all Cloud Firestore collections (`dispatches`, `fleet`, `crew`, `billingBatches`, `payments`, `reconciliationSessions`, `reconciliationExceptions`, `auditLogs`, `clients`).
-    - Successfully deleted 18 records (6 dispatches, 4 fleet trucks, 8 crew members).
-    - Database is 100% clean and blank for fresh end-to-end testing from scratch.
-  - **Fleet Truck Modal Form Refinements ([`fleet.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/fleet/fleet.component.ts), [`fleet.store.ts`](file:///c:/kudecode/porbido-trucking/src/app/core/application/stores/fleet.store.ts))**:
-    - Converted `Capacity (Tons)` into an optional/un-required field in both Add Truck and Edit Truck modals (removed red asterisk and `required` constraint; validation only enforces positive values when provided).
-    - Removed `(Optional)` subtitle from `Truck Type` label.
-    - Updated `FleetStore` to default `tonsCapacity` cleanly to 0 rather than arbitrary fallback.
-  - **Verification**:
-    - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
-    - Database verification: All collections 0 remaining documents.
-
-### [2026-11-07] 🧹 COMPLETE DATABASE HARD RESET & CLEAN BASELINE
-- **Scope**: Executed complete wipe of all Cloud Firestore collections per user directive via `scripts/wipe-database.mjs`:
-  - Scanned collections: `dispatches`, `fleet`, `trucks`, `crew`, `billingBatches`, `payments`, `reconciliationSessions`, `reconciliationExceptions`, `reconciliationAdjustments`, `clientStatements`, `clientStatementLines`, `auditLogs`, `clients`.
-  - Deleted lingering documents: 2 trucks in `fleet`, 4 crew members in `crew`.
-  - Verified 100% blank baseline: All collections confirmed at **0 documents**.
-- **System Health**: Clean slate for fresh user workflows and testing.
-
-### [2026-11-08] 🛡️ PURGED PHANTOM PRE-DISPATCH DATA: ELIMINATION OF HARDCODED 1100 RATE & 32.5 TONNAGE
-- **Root-Cause Investigation**:
-  - Found that in [`dispatch.store.ts`](file:///c:/kudecode/porbido-trucking/src/app/core/application/stores/dispatch.store.ts) inside `addTrip()`, `rate` and `tons` contained synthetic default fallbacks:
-    ```typescript
-    const rate = Number(tripData.pricing?.truckRate ?? tripData.truckRate ?? tripData.baseRate) || 1100;
-    const tons = Number(tripData.cargo?.tonnage ?? tripData.weightTons ?? tripData.tonnage) || 32.5;
-    ```
-  - When saving a pre-dispatched trip without rate or weight, JavaScript evaluated `0 || 1100` as `1100` and `0 || 32.5` as `32.5`. This triggered `FinanceCalculator.calculateFreight(...)` producing a phantom ₱35,750 gross freight and persisting `tonnage: 32.5` and `truckRate: 1100` directly into Cloud Firestore `/dispatches`.
-  - Discovered phantom fallback strings for assets and driver names (`|| 'CCK 5273'`, `|| 'Driver'`) in `addTrip()` and `serializeCleanTripForFirestore()`.
-- **Architectural Fix & Strict Data Fidelity**:
-  - **`dispatch.store.ts`**:
-    - Eliminated all synthetic defaults (`|| 1100`, `|| 32.5`, `'CCK 5273'`, `'Driver'`). Unentered rate and tons now evaluate strictly to `undefined` or only populated when explicitly entered.
-    - Updated `serializeCleanTripForFirestore()` so unentered `tonnage` and `truckRate` are omitted cleanly from the Firestore document payload.
-    - Updated `initLiveSync()` to normalize unassigned rates and tons as `undefined` rather than coercing them into numbers.
-  - **`trip.models.ts`**:
-    - Updated `TripCargo`, `TripPricing`, and `Trip` models: `tonnage?: number`, `baseRate?: number`, `truckRate?: number`, `weightTons?: number`, `totalFreightCharge?: number`.
-  - **`dispatch.component.ts`**:
-    - Purged explicit 0 assignment for non-pre-dispatch fields (`truckRate`, `weightTons`, `baseRate`, `tonnage`, `freightRevenue`, `totalFreightCharge`).
-  - **Presentation Layer Clean Representation**:
-    - **Ongoing Trips Hub ([`trips.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trips.component.ts))**: Col 6 (Truck Rate & Weight) now conditionally renders clean muted dashes (`—`) when unentered rather than phantom numbers or `0.00`.
-    - **Completed Trips ([`completed-trips.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/completed-trips.component.ts))**: Clean dash representation for unentered rates or weights.
-    - **Trip Overview ([`trip-details.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trip-details.component.ts))**: Hero header shows `Unassigned Rate / Weight` when not yet established, and Scale Weight & Base Rate cards display `---`.
-- **Verification**:
-  - Executed clean database wipe removing test dispatches.
-  - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
-
-### [2026-11-10] 🔐 MULTI-USER RBAC, PIN LOGIN WITH BRUTE-FORCE LOCKOUT & 25-MIN INACTIVITY AUTO-LOCK
-- **Multi-User RBAC & Permission-Gated Navigation**:
-  - Implemented granular user permissions across all application modules (`DASHBOARD`, `PRE_DISPATCH`, `ONGOING_TRIPS`, `COMPLETED_TRIPS`, `SALES_BILLINGS`, `BILLING_QUEUE`, `COLLECTIONS`, `RECONCILIATION`, `PAYROLL`, `FLEET`, `CREW`, `CLIENTS`, `USERS`, `AUDIT_LOGS`).
-  - Added role presets (`OWNER` with full wildcard access, `DISPATCHER`, `BILLING`, `AUDITOR`, `CUSTOM`) with route-level security via `PermissionGuard` and unauthorized modal interceptor.
-  - Added dedicated User Management Hub (`/users`) for Owners to invite, edit, assign permissions, toggle active status, and reset PINs.
-- **4-Digit Numeric PIN Login, Progressive Rate Limiting & Secure Email Reset Delivery**:
-  - Implemented 4-digit PIN authentication with on-screen numeric keypad and physical keyboard listeners.
-  - Progressive brute-force lockout: 5 consecutive failed attempts trigger a 30-second lockout timer (+30s for subsequent failures). The lockout expiration timestamp is strictly stored in `localStorage` so browser reloads or tab closures cannot reset the penalty.
-  - **Hardened Forgot PIN Flow**:
-    - Eliminated auto-fill/pre-filled email in the Forgot PIN modal — user must manually enter their registered email address.
-    - Strict registration & active state check: verifies against registered users in Firestore. If the email is not registered or the account is marked inactive (`isActive: false`), nothing is dispatched and an explicit notice is presented.
-    - If registered and active, generates a cryptographically unique one-time token (15-min expiry), saves the reset request to Firestore `pin_resets`, queues a branded HTML email to Firestore `mail` collection (Firebase Trigger Email extension standard), and displays a clean email dispatch confirmation modal with optional expandable developer testing helper.
-- **"For Review" Status Reason Dialog & Audit Trail**:
-  - Made the reason field strictly mandatory when transitioning any trip status to `FOR_REVIEW`.
-  - Displayed "For Review" operational alert banner and audit log in Trip Overview console.
-- **25-Minute Inactivity Auto-Lock & Header Lock Button**:
-  - Built automatic inactivity tracker (`INACTIVITY_TIMEOUT_MS = 25 * 60 * 1000`) in [`auth.store.ts`](file:///c:/kudecode/porbido-trucking/src/app/core/application/stores/auth.store.ts).
-  - Listens to throttled user interactions (`mousemove`, `mousedown`, `keydown`, `touchstart`, `scroll`) and document `visibilitychange`.
-  - Refresh and background sleep resilient: timestamps and lock state persisted to `localStorage`.
-  - Added dedicated Lock button (`material-symbols-outlined: lock`) in top navigation header and User Profile Dropdown.
-  - Standalone `SessionLockModalComponent` (`[appModalTeleport]`, `z-[250]`) protects active screen, requiring user PIN to unlock, with option to switch user or sign out.
-- **Verification**:
-  - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
-
-### [2026-11-10] 🚩 COMPREHENSIVE "FOR REVIEW" TRIP OPERATIONAL AUDIT SYSTEM
-- **Direct PIN Login & Uniqueness Enforcement**:
-  - Removed user dropdown selector from login page; login is now 100% direct numeric PIN entry with automatic user account resolution.
-  - Implemented PIN uniqueness constraint across all user creation, updating, and password/PIN reset flows with collision prevention.
-  - Deactivated / inactive accounts (`isActive: false`) are strictly prohibited from authenticating or resuming active sessions.
-  - EmailJS integration for PIN reset delivered and verified with Status 200 OK.
-- **Discrepancy Category Checklist**:
-  - Defined 6 standardized operational discrepancy category tags (`Scale Weight / Tonnage Mismatch`, `Missing / Incomplete Receipts`, `Cash on Hand Discrepancy`, `Freight Rate / Billing Error`, `POD / Delivery Documentation Issue`, `Driver / Helper Bale Discrepancy`).
-  - Integrated discrepancy tag selector into the standalone `FlagReviewModalComponent` and the Trip Details Status Change modal.
-  - Badges rendered dynamically on flagged trip alert callout banners and audit logs.
-- **Quick Flag Action Button on Tables**:
-  - Added a direct flag icon button on rows in Ongoing Trips (`/ongoing-trips`) and Completed Trips (`/completed-trips`) tables.
-  - Opens `FlagReviewModalComponent` (`[appModalTeleport]`) showing TLO, Route, Truck & Driver details with category checklist and mandatory reason textarea.
-- **Role Permissions for Resolving Reviews**:
-  - Enforced RBAC check (`authStore.canResolveReview()`): only `OWNER`, `BILLING`, or `AUDITOR` roles are authorized to resolve a flagged trip review.
-  - Non-authorized roles view an informative restricted badge: `"Resolution restricted to Billing, Auditor, or Owner"`.
-- **Mandatory Resolution Notes & Historical Audit Trail**:
-  - Resolving a review strictly mandates entering resolution notes and selecting a target operational status (`PENDING_LIQUIDATION`, `IN_TRANSIT`, `DISPATCHED`, `COMPLETED`).
-  - `dispatchStore.resolveTripReview()` records `resolutionNotes`, `resolvedBy`, `resolvedAt`, updates trip status, and appends a `TripReviewLog` to `reviewHistory`.
-  - Added a dedicated "Audit & Review History" timeline card in the Trip Overview tab displaying active discrepancies and resolved audit logs with timestamps and resolver names.
-- **Dedicated "Audit & Reviews" Tab in Trip Overview**:
-  - Added full 5th tab `Audit & Reviews` (`REVIEW_LOGS`) to the navigation tab bar of [`trip-details.component.ts`](file:///c:/kudecode/porbido-trucking/src/app/features/trips/trip-details.component.ts) with real-time pending badges and history counts.
-  - Features high-visibility Audit & Operational Reviews header, mini-metrics (Current Status, Flagged Times, Resolution State), active discrepancy inspection box, and a chronological history list displaying who flagged the issue, discrepancy reasons, category tags, resolution notes, and the resolver's identity and timestamp.
-  - Cross-navigation button from Overview tab directly into the dedicated Audit & Reviews console.
-- **Verification**:
-  - CLI Compilation verified via `npx ng build --configuration=development`: **Exit Code 0 (0 errors, 0 warnings)**.
-
----
-
-## 🎯 Next Steps / Immediate Priorities
-
-1. **User Directives**:
-   - Test "For Review" flagging directly from Ongoing Trips or Completed Trips table.
-   - Verify resolution workflow under authorized roles (`OWNER`, `BILLING`, `AUDITOR`) and review history timeline in Trip Details.
+      - `/trips/:id` → `/trip-overview/:id` (functional parame
+... [truncated for diff preview]

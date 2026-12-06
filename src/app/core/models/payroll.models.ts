@@ -17,6 +17,8 @@ export interface TripPayItem {
   destination: string;
   plateNumber: string;
   rate: number;
+  payrollStatus?: 'UNPAID' | 'PAID';
+  paidAt?: string | null;
 }
 
 export interface CrewPayrollSummary {
@@ -28,6 +30,8 @@ export interface CrewPayrollSummary {
   // Drivers:
   completedTripsCount: number;
   trips: TripPayItem[];
+  paidTripsCount?: number;
+  paidTrips?: TripPayItem[];
   // Helpers:
   dailyRate?: number;
   daysWorked?: number;
@@ -63,7 +67,7 @@ export interface PayrollPayoutRecord {
   paidBy?: string;
 }
 
-export type PayrollPeriodType = '1ST_HALF' | '2ND_HALF' | 'THIS_MONTH' | 'ALL_PENDING' | 'CUSTOM';
+export type PayrollPeriodType = 'THIS_WEEK' | '1ST_HALF' | '2ND_HALF' | 'THIS_MONTH' | 'ALL_PENDING' | 'CUSTOM';
 
 export interface PayrollPeriodConfig {
   type: PayrollPeriodType;

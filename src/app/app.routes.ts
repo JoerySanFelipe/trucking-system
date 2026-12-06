@@ -32,7 +32,19 @@ export const routes: Routes = [
   { path: 'trips/:id/edit', redirectTo: (route) => `/trip-overview/${route.params['id']}/edit` },
   
   { path: 'completed-trips', canActivate: [permissionGuard], loadComponent: () => import('./features/trips/completed-trips.component').then(m => m.CompletedTripsComponent) },
-  { path: 'billings', canActivate: [permissionGuard], loadComponent: () => import('./features/sales/sales-kanban.component').then(m => m.SalesKanbanComponent) },
+  
+  // Billings Subsystem (Active Billings & Paid Billings Archive)
+  { path: 'billings', canActivate: [permissionGuard], loadComponent: () => import('./features/billing/billings.component').then(m => m.BillingsComponent) },
+  { path: 'billings/:id', canActivate: [permissionGuard], loadComponent: () => import('./features/billing/printed-billing-detail.component').then(m => m.PrintedBillingDetailComponent) },
+  { path: 'paid-billings', canActivate: [permissionGuard], loadComponent: () => import('./features/billing/paid-billings.component').then(m => m.PaidBillingsComponent) },
+  
+  // Legacy Billing Route Redirects
+  { path: 'billing-queue', redirectTo: 'billings', pathMatch: 'full' },
+  { path: 'draft-billing', redirectTo: 'billings', pathMatch: 'full' },
+  { path: 'draft-billing/:id', redirectTo: (route) => `/billings/${route.params['id']}` },
+  { path: 'printed-billing', redirectTo: 'billings', pathMatch: 'full' },
+  { path: 'printed-billing/:id', redirectTo: (route) => `/billings/${route.params['id']}` },
+  
   { path: 'reconciliation', canActivate: [permissionGuard], loadComponent: () => import('./features/sales/reconciliation.component').then(m => m.ReconciliationComponent) },
   { path: 'fleet', canActivate: [permissionGuard], loadComponent: () => import('./features/fleet/fleet.component').then(m => m.FleetComponent) },
   { path: 'rates', canActivate: [permissionGuard], loadComponent: () => import('./features/rates/rates.component').then(m => m.RatesComponent) },
@@ -40,11 +52,6 @@ export const routes: Routes = [
   { path: 'reports', canActivate: [permissionGuard], loadComponent: () => import('./features/reports/reports.component').then(m => m.ReportsComponent) },
   { path: 'audit', canActivate: [permissionGuard], loadComponent: () => import('./features/audit/audit-log.component').then(m => m.AuditLogComponent) },
   { path: 'users', canActivate: [permissionGuard], loadComponent: () => import('./features/users/users.component').then(m => m.UsersComponent) },
-  { path: 'billing-queue', canActivate: [permissionGuard], loadComponent: () => import('./features/billing/billing-queue.component').then(m => m.BillingQueueComponent) },
-  { path: 'draft-billing', canActivate: [permissionGuard], loadComponent: () => import('./features/billing/draft-billing.component').then(m => m.DraftBillingComponent) },
-  { path: 'draft-billing/:id', canActivate: [permissionGuard], loadComponent: () => import('./features/billing/draft-billing-detail.component').then(m => m.DraftBillingDetailComponent) },
-  { path: 'printed-billing', canActivate: [permissionGuard], loadComponent: () => import('./features/billing/printed-billing.component').then(m => m.PrintedBillingComponent) },
-  { path: 'printed-billing/:id', canActivate: [permissionGuard], loadComponent: () => import('./features/billing/printed-billing-detail.component').then(m => m.PrintedBillingDetailComponent) },
   { path: 'reconciliation-workspace', canActivate: [permissionGuard], loadComponent: () => import('./features/reconciliation/reconciliation-workspace.component').then(m => m.ReconciliationWorkspaceComponent) },
   { path: 'reconciliation-workspace/:id', canActivate: [permissionGuard], loadComponent: () => import('./features/reconciliation/reconciliation-session-detail.component').then(m => m.ReconciliationSessionDetailComponent) },
   { path: '**', redirectTo: 'dashboard' }

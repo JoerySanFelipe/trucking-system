@@ -6,7 +6,7 @@ import { TmsService } from '../../core/services/tms.service';
 import { BillingStore } from '../../core/application/stores/billing.store';
 import { DispatchStore } from '../../core/application/stores/dispatch.store';
 import { BillingBatch, TripDispatch } from '../../core/models';
-
+import { CargillBillingExcelBuilder } from '../../core/infrastructure/export';
 import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.directive';
 
 @Component({
@@ -34,32 +34,40 @@ import { ModalTeleportDirective } from '../../shared/directives/modal-teleport.d
       <div *ngIf="batch() as b" class="max-w-[1024px] mx-auto space-y-6">
         
         <!-- Action Bar (Top) -->
-        <div *ngIf="b.status === 'DRAFT'" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+        <div *ngIf="b.status === 'DRAFT'" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div class="flex items-center gap-3">
             <span class="badge badge-brand text-xs px-2.5 py-1 uppercase tracking-wider font-bold">Draft Mode</span>
-            <span class="text-sm text-slate-500">Review carefully before submission.</span>
+            <span class="text-sm text-slate-500">Review carefully before client submission.</span>
           </div>
-          <div class="flex items-center gap-3">
-            <button (click)="openDeleteModal()" class="btn-ghost text-red-600 hover:bg-red-50 text-sm px-4 py-2">Delete Draft</button>
-            <button (click)="openSubmitModal()" class="btn-primary shadow-brand text-sm px-6 py-2 font-bold">Mark as Submitted</button>
+          <div class="flex items-center gap-2">
+            <button (click)="downloadCargillExcel()" class="btn-secondary text-emerald-700 hover:bg-emerald-50 border-emerald-300 text-xs px-3.5 py-2 font-bold inline-flex items-center gap-1.5 cursor-pointer">
+              <span class="material-symbols-outlined text-[16px] text-emerald-600">table_view</span>
+              <span>Cargill Excel Preview</span>
+            </button>
+            <button (click)="openDeleteModal()" class="btn-ghost text-red-600 hover:bg-red-50 text-xs px-3.5 py-2 font-semibold">Delete Draft</button>
+            <button (click)="openSubmitModal()" class="btn-primary shadow-brand text-xs px-5 py-2 font-bold">Submit &amp; Mark as Billed</button>
           </div>
         </div>
 
         <!-- Success/Lock Banner (Post-Submission) -->
-        <div *ngIf="b.status === 'SUBMITTED'" class="bg-emerald-50 p-5 rounded-xl border border-emerald-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 animate-fade-in">
+        <div *ngIf="b.status === 'SUBMITTED' || b.status === 'BILLED'" class="bg-emerald-50 p-5 rounded-xl border border-emerald-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 animate-fade-in">
           <div class="flex items-start gap-4">
             <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 flex-shrink-0">
               <span class="material-symbols-outlined text-[24px]">task_alt</span>
             </div>
             <div>
-              <h3 class="text-lg font-bold text-emerald-800 tracking-tight">Billing Successfully Submitted</h3>
-              <p class="text-emerald-700 text-sm mt-0.5">This document is now locked and immutable. Any adjustments must be handled via Reconciliation.</p>
+              <h3 class="text-lg font-bold text-emerald-800 tracking-tight">Billing Statement Finalized &amp; Sent</h3>
+              <p class="text-emerald-700 text-xs mt-0.5">This document is now registered as BILLED. You can download the official Cargill Excel summary or proceed to settlements.</p>
             </div>
           </div>
-          <div class="flex gap-3">
-            <a routerLink="/draft-billing" class="btn-secondary text-sm px-4 py-2 whitespace-nowrap">Return to Drafts</a>
-            <!-- Link to Printed Billing placeholder for later phases -->
-            <a routerLink="/printed-billing" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-5 py-2 rounded-lg shadow-sm transition-colors whitespace-nowrap">Go to Printed Billing</a>
+          <div class="flex flex-wrap gap-2.5">
+            <button (click)="downloadCargillExcel()" class="btn-secondary text-emerald-800 bg-white hover:bg-emerald-100 border-emerald-300 text-xs px-3.5 py-2 font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer">
+              <span class="material-symbols-outlined text-[16px] text-emerald-600">table_view</span>
+              <span>Download Cargill Excel (.xlsx)</span>
+            </button>
+            <a routerLink="/printed-billing" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-lg shadow-sm transition-colors whitespace-nowrap">
+              Go to Statements &amp; Settlements
+            </a>
           </div>
         </div>
 
@@ -270,6 +278,12 @@ export class DraftBillingDetailComponent implements OnInit {
       this.closeDeleteModal();
       this.router.navigate(['/draft-billing']);
     }
+  }
+
+  async downloadCargillExcel() {
+    const b = this.batch();
+    if (!b) return;
+    await CargillBillingExcelBuilder.buildAndDownload(b, this.batchTrips() as any);
   }
 
   openSubmitModal() {

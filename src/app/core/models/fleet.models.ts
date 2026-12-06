@@ -42,27 +42,39 @@ export type FleetAsset = Truck;
 export type CrewRole = 'Driver' | 'Helper';
 export type CrewType = 'Regular' | 'On-call';
 export type CrewStatus = 'Active' | 'In Transit' | 'On Leave' | 'Inactive';
-export type CashAdvanceStatus = 'UNPAID' | 'PENDING' | 'DEDUCTED' | 'PAID';
+export type CashAdvanceStatus = 'UNPAID' | 'PARTIAL' | 'PENDING' | 'DEDUCTED' | 'PAID';
 export type SalaryPaymentStatus = 'PENDING' | 'PAID' | 'CANCELLED';
 
 export interface CashAdvanceRecord {
   id: string;              // e.g. "ca-001_01-15-2026"
-  amount: number;
+  amount: number;          // Original principal borrowed
+  deductedAmount?: number; // Cumulative amount deducted across settlements
+  remainingBalance?: number; // Unpaid remaining balance (amount - deductedAmount)
   date: string;
   reason: string;
   status: CashAdvanceStatus;
   deductedOnTripNumber?: string; // e.g. "TRP-101"
+  lastDeductedDate?: string;
+  channel?: 'GCASH' | 'BANK_TRANSFER' | 'CASH';
+  referenceNumber?: string;
 }
 
 export interface CrewSalaryRecord {
   id: string;              // e.g. "sal-001_01-22-2026"
   tripNumber: string;      // e.g. "TRP-101"
   tloNumber?: string;      // e.g. "904816"
+  tripIds?: string[];      // Exact Trip IDs settled in this payout
+  periodLabel?: string;    // e.g. "Dec 1–7 Weekly Cut-off"
+  periodFrom?: string;
+  periodTo?: string;
   grossPay: number;        // e.g. 3500.00 (Trip Base Pay)
   caDeduction: number;     // e.g. 1000.00 (Ibinawas na Cash Advance)
   amount: number;          // e.g. 2500.00 (Net Amount Paid: Gross - CA Deduction)
   status: SalaryPaymentStatus; // "PENDING" | "PAID"
   date: string;            // e.g. "2026-01-22"
+  payoutChannel?: 'GCASH' | 'BANK_TRANSFER' | 'CASH';
+  referenceNumber?: string;
+  notes?: string;
   receiptImage?: string;   // Optional: URL/Photo of GCash/deposit slip. (Default = CASH if empty)
 }
 

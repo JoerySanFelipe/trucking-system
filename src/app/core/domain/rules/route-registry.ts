@@ -6,6 +6,7 @@ export interface RouteDefinition {
   readonly destination: string;
   readonly rateType: RateType;
   readonly baseRate: number;
+  readonly driverSalary?: number;
   readonly routeTag: RouteTag;
   readonly minTonnage?: number;
   readonly maxTonnage?: number;
@@ -27,6 +28,7 @@ export class RouteRegistry {
       destination: 'Cargill Pulilan Feeds Mill',
       rateType: 'PER_TON',
       baseRate: 1100,
+      driverSalary: 2500,
       routeTag: 'FRONTLOAD',
       minTonnage: 10,
       maxTonnage: 40,
@@ -38,6 +40,7 @@ export class RouteRegistry {
       destination: 'Cargill Iloilo Facility',
       rateType: 'FLAT_RATE',
       baseRate: 144000,
+      driverSalary: 15000,
       routeTag: 'FRONTLOAD',
       description: '₱144,000.00 Flat rate'
     },
@@ -47,6 +50,7 @@ export class RouteRegistry {
       destination: 'Manila Container Terminal',
       rateType: 'FLAT_RATE',
       baseRate: 95500,
+      driverSalary: 10000,
       routeTag: 'BACKLOAD',
       description: '₱95,500.00 Flat rate'
     }
@@ -62,10 +66,17 @@ export class RouteRegistry {
     const cleanDest = destination.trim().toLowerCase();
 
     return this.MASTER_CARGILL_ROUTES.find(r => {
-      const matchOrigin = r.origin.toLowerCase() === cleanOrigin;
+      const targetOrigin = r.origin.toLowerCase();
+      const matchOrigin = targetOrigin === cleanOrigin ||
+        (cleanOrigin.includes('subic') && targetOrigin.includes('subic')) ||
+        (cleanOrigin.includes('pulilan') && targetOrigin.includes('pulilan')) ||
+        (cleanOrigin.includes('iloilo') && targetOrigin.includes('iloilo'));
+
       const targetDest = r.destination.toLowerCase();
       const matchDest = targetDest === cleanDest ||
-        (cleanDest.includes('manila') && targetDest.includes('manila'));
+        (cleanDest.includes('manila') && targetDest.includes('manila')) ||
+        (cleanDest.includes('pulilan') && targetDest.includes('pulilan')) ||
+        (cleanDest.includes('iloilo') && targetDest.includes('iloilo'));
       return matchOrigin && matchDest;
     });
   }

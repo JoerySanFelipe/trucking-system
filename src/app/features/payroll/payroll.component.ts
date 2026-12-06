@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed } from '@angular/core';
+import { Component, inject, signal, computed, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -86,6 +86,13 @@ import { PayslipPdfBuilder } from '../../core/infrastructure/export/payslip-pdf.
         <div class="flex items-center gap-1.5 flex-wrap">
           <button 
             type="button"
+            (click)="setPeriodType('THIS_WEEK')"
+            [ngClass]="periodType() === 'THIS_WEEK' ? 'bg-brand-600 text-white shadow-xs' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'"
+            class="btn-xs rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer">
+            This Week (Fri)
+          </button>
+          <button 
+            type="button"
             (click)="setPeriodType('1ST_HALF')"
             [ngClass]="periodType() === '1ST_HALF' ? 'bg-brand-600 text-white shadow-xs' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'"
             class="btn-xs rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer">
@@ -110,7 +117,7 @@ import { PayslipPdfBuilder } from '../../core/infrastructure/export/payslip-pdf.
             (click)="setPeriodType('ALL_PENDING')"
             [ngClass]="periodType() === 'ALL_PENDING' ? 'bg-brand-600 text-white shadow-xs' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'"
             class="btn-xs rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer">
-            All Completed
+            All Unpaid (Ipon)
           </button>
 
           <!-- Custom Date Toggle Inputs -->
@@ -261,14 +268,21 @@ import { PayslipPdfBuilder } from '../../core/infrastructure/export/payslip-pdf.
 
                 <!-- Col 3: Basis in Cut-off -->
                 <td class="text-center">
-                  <div *ngIf="crew.role === 'Driver'" class="inline-flex items-center gap-1">
-                    <span class="font-bold font-mono text-slate-900 text-xs bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                      {{ crew.completedTripsCount }} {{ crew.completedTripsCount === 1 ? 'Trip' : 'Trips' }}
+                  <div *ngIf="crew.role === 'Driver'" class="inline-flex flex-col items-center gap-0.5">
+                    <span class="font-bold font-mono text-xs px-2 py-0.5 rounded border"
+                          [ngClass]="crew.completedTripsCount > 0 ? 'text-slate-900 bg-slate-100 border-slate-200' : 'text-slate-400 bg-slate-50 border-slate-100'">
+                      {{ crew.completedTripsCount }} Unpaid {{ crew.completedTripsCount === 1 ? 'Trip' : 'Trips' }}
+                    </span>
+                    <span *ngIf="(crew.paidTripsCount || 0) > 0" class="text-[10px] font-semibold text-emerald-700">
+                      {{ crew.paidTripsCount }} Paid in period
                     </span>
                   </div>
-                  <div *ngIf="crew.role === 'Helper'" class="inline-flex items-center gap-1">
+                  <div *ngIf="crew.role === 'Helper'" class="inline-flex flex-col items-center gap-0.5">
                     <span class="font-bold font-mono text-emerald-800 text-xs bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                       {{ crew.daysWorked }} Days (Straight)
+                    </span>
+                    <span *ngIf="crew.payoutStatus === 'PAID'" class="text-[10px] font-semibold text-emerald-700">
+                      Settled for cut-off
                     </span>
                   </div>
                 </td>
@@ -311,8 +325,16 @@ import { PayslipPdfBuilder } from '../../core/infrastructure/export/payslip-pdf.
                 <!-- Col 8: Actions -->
                 <td class="text-right whitespace-nowrap">
                   <div class="flex items-center justify-end gap-1.5">
-                    <!-- Settle & Pay Button -->
+                    <!-- Settled Indicator or Settle Pay Button -->
+                    <span
+                      *ngIf="crew.payoutStatus === 'PAID'"
+                      class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold inline-flex items-center gap-1">
+                      <span class="material-symbols-outlined text-[14px]">check_circle</span>
+                      <span>Settled</span>
+                    </span>
+
                     <button 
+                      *ngIf="crew.payoutStatus !== 'PAID'"
                       type="button" 
                       (click)="openSettleModal(crew)"
                       [disabled]="crew.completedTripsCount === 0 && crew.grossTripPay === 0"
@@ -512,17 +534,26 @@ import { PayslipPdfBuilder } from '../../core/infrastructure/export/payslip-pdf.
           <!-- Modal Body -->
           <div class="p-5 space-y-4 overflow-y-auto">
             
-            <!-- 1. DRIVER: Completed Trips in Cut-off -->
+            <!-- 1. DRIVER: Unpaid Completed Trips Selection -->
             <div *ngIf="settlingCrew()?.role === 'Driver'">
               <div class="text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                <span>Completed Trips in Cut-off ({{ settlingCrew()?.completedTripsCount }})</span>
-                <span class="font-mono text-slate-900 font-bold">Gross: ₱{{ settlingCrew()?.grossTripPay | number:'1.2-2' }}</span>
+                <span>Select Unpaid Trips to Settle ({{ selectedSettleTripIds().length }}/{{ settlingCrew()?.trips?.length || 0 }})</span>
+                <span class="font-mono text-slate-900 font-bold tabular-nums">Selected Gross: ₱{{ getLiveGrossPay() | number:'1.2-2' }}</span>
               </div>
               
-              <div class="border border-slate-200 rounded-xl overflow-hidden max-h-36 overflow-y-auto">
+              <div class="border border-slate-200 rounded-xl overflow-hidden max-h-44 overflow-y-auto">
                 <table class="w-full text-[11px]">
                   <thead class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
                     <tr>
+                      <th class="p-1.5 w-8 text-center">
+                        <input
+                          type="checkbox"
+                          [checked]="areAllSettleTripsSelected()"
+                          (change)="toggleAllSettleTrips($event)"
+                          class="rounded border-slate-300 text-brand-600 cursor-pointer"
+                          title="Select or deselect all unpaid trips"
+                        />
+                      </th>
                       <th class="p-1.5 text-left">TLO #</th>
                       <th class="p-1.5 text-left">Date</th>
                       <th class="p-1.5 text-left">Route</th>
@@ -530,18 +561,32 @@ import { PayslipPdfBuilder } from '../../core/infrastructure/export/payslip-pdf.
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100">
-                    <tr *ngFor="let t of settlingCrew()?.trips" class="hover:bg-slate-50">
-                      <td class="p-1.5 font-bold font-mono text-brand-600">TLO #{{ t.tloNumber }}</td>
+                    <tr *ngFor="let t of settlingCrew()?.trips"
+                        (click)="toggleSettleTrip(t.tripId)"
+                        class="hover:bg-slate-50 cursor-pointer transition-colors"
+                        [ngClass]="isSettleTripSelected(t.tripId) ? 'bg-blue-50/30' : 'opacity-60'">
+                      <td class="p-1.5 text-center" (click)="$event.stopPropagation()">
+                        <input
+                          type="checkbox"
+                          [checked]="isSettleTripSelected(t.tripId)"
+                          (change)="toggleSettleTrip(t.tripId)"
+                          class="rounded border-slate-300 text-brand-600 cursor-pointer"
+                        />
+                      </td>
+                      <td class="p-1.5 font-bold font-mono text-brand-600">TLO #{{ t.tloNumber || '—' }}</td>
                       <td class="p-1.5 text-slate-600">{{ t.deliveredDate || t.dispatchedDate | date:'dd-MMM' }}</td>
                       <td class="p-1.5 text-slate-700 truncate max-w-[150px]">{{ t.origin }} ➔ {{ t.destination }}</td>
-                      <td class="p-1.5 text-right font-mono font-bold text-slate-900">₱{{ t.rate | number:'1.2-2' }}</td>
+                      <td class="p-1.5 text-right font-mono font-bold text-slate-900 tabular-nums">₱{{ t.rate | number:'1.2-2' }}</td>
                     </tr>
                     <tr *ngIf="!settlingCrew()?.trips?.length">
-                      <td colspan="4" class="p-3 text-center text-slate-400 italic">No completed trips in this period</td>
+                      <td colspan="5" class="p-3 text-center text-slate-400 italic">No unpaid completed trips in this period</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
+              <p class="text-[10px] text-slate-500 mt-1">
+                Unchecked trips remain <strong class="text-slate-700">UNPAID (Accrued / Ipon)</strong> for future Friday settlements.
+              </p>
             </div>
 
             <!-- 1. HELPER: Continuous Daily Wage Calculation -->
@@ -692,7 +737,8 @@ import { PayslipPdfBuilder } from '../../core/infrastructure/export/payslip-pdf.
               <button 
                 type="button" 
                 (click)="confirmAndRecordPayout()" 
-                class="btn-primary text-xs px-4 py-2 bg-emerald-600 hover:bg-emerald-700 border-emerald-600 cursor-pointer font-semibold rounded-xl shadow-xs">
+                [disabled]="settlingCrew()?.role === 'Driver' && selectedSettleTripIds().length === 0"
+                class="btn-primary text-xs px-4 py-2 bg-emerald-600 hover:bg-emerald-700 border-emerald-600 cursor-pointer font-semibold rounded-xl shadow-xs disabled:opacity-50 disabled:cursor-not-allowed">
                 Confirm &amp; Record Payout
               </button>
             </div>
@@ -725,36 +771,57 @@ import { PayslipPdfBuilder } from '../../core/infrastructure/export/payslip-pdf.
 
           <!-- Content Tabs -->
           <div class="p-5 space-y-4 overflow-y-auto">
-            <!-- 1. DRIVER: Trips List -->
-            <div *ngIf="inspectingCrew()?.role === 'Driver'">
-              <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2 flex items-center justify-between">
-                <span>Completed Trips Credited ({{ inspectingCrew()?.completedTripsCount }})</span>
-                <span class="font-mono text-brand-600">Total: ₱{{ inspectingCrew()?.grossTripPay | number:'1.2-2' }}</span>
-              </h4>
-              <div class="border border-slate-200 rounded-xl overflow-hidden">
-                <table class="w-full text-[11px]">
-                  <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
-                    <tr>
-                      <th class="p-2 text-left">TLO #</th>
-                      <th class="p-2 text-left">Date</th>
-                      <th class="p-2 text-left">Route</th>
-                      <th class="p-2 text-left">Plate</th>
-                      <th class="p-2 text-right">Trip Pay</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100">
-                    <tr *ngFor="let t of inspectingCrew()?.trips" class="hover:bg-slate-50">
-                      <td class="p-2 font-bold font-mono text-brand-600">TLO #{{ t.tloNumber }}</td>
-                      <td class="p-2 text-slate-600">{{ t.deliveredDate || t.dispatchedDate | date:'dd-MMM-yyyy' }}</td>
-                      <td class="p-2 text-slate-800">{{ t.origin }} ➔ {{ t.destination }}</td>
-                      <td class="p-2 font-mono text-slate-600">{{ t.plateNumber }}</td>
-                      <td class="p-2 text-right font-mono font-bold text-slate-900">₱{{ t.rate | number:'1.2-2' }}</td>
-                    </tr>
-                    <tr *ngIf="!inspectingCrew()?.trips?.length">
-                      <td colspan="5" class="p-4 text-center text-slate-400 italic">No trips recorded in this selected cut-off period.</td>
-                    </tr>
-                  </tbody>
-                </table>
+            <!-- 1. DRIVER: Trips List (Unpaid + Settled in Period) -->
+            <div *ngIf="inspectingCrew()?.role === 'Driver'" class="space-y-3">
+              <div>
+                <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2 flex items-center justify-between">
+                  <span>Unpaid Completed Trips ({{ inspectingCrew()?.completedTripsCount }})</span>
+                  <span class="font-mono text-brand-600 tabular-nums">Unpaid Gross: ₱{{ inspectingCrew()?.grossTripPay | number:'1.2-2' }}</span>
+                </h4>
+                <div class="border border-slate-200 rounded-xl overflow-hidden">
+                  <table class="w-full text-[11px]">
+                    <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                      <tr>
+                        <th class="p-2 text-left">TLO #</th>
+                        <th class="p-2 text-left">Date</th>
+                        <th class="p-2 text-left">Route</th>
+                        <th class="p-2 text-left">Plate</th>
+                        <th class="p-2 text-center">Status</th>
+                        <th class="p-2 text-right">Trip Pay</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      <tr *ngFor="let t of inspectingCrew()?.trips" class="hover:bg-slate-50">
+                        <td class="p-2 font-bold font-mono text-brand-600">TLO #{{ t.tloNumber || '—' }}</td>
+                        <td class="p-2 text-slate-600">{{ t.deliveredDate || t.dispatchedDate | date:'dd-MMM-yyyy' }}</td>
+                        <td class="p-2 text-slate-800">{{ t.origin }} ➔ {{ t.destination }}</td>
+                        <td class="p-2 font-mono text-slate-600">{{ t.plateNumber }}</td>
+                        <td class="p-2 text-center">
+                          <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">UNPAID</span>
+                        </td>
+                        <td class="p-2 text-right font-mono font-bold text-slate-900 tabular-nums">₱{{ t.rate | number:'1.2-2' }}</td>
+                      </tr>
+                      <tr *ngIf="letPaidTripsForInspect().length > 0" class="bg-slate-50/70">
+                        <td colspan="6" class="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 border-t border-slate-200">
+                          Already Paid Trips in Period ({{ letPaidTripsForInspect().length }})
+                        </td>
+                      </tr>
+                      <tr *ngFor="let pt of letPaidTripsForInspect()" class="bg-emerald-50/20 text-slate-500">
+                        <td class="p-2 font-semibold font-mono text-slate-600">TLO #{{ pt.tloNumber || '—' }}</td>
+                        <td class="p-2">{{ pt.deliveredDate || pt.dispatchedDate | date:'dd-MMM-yyyy' }}</td>
+                        <td class="p-2">{{ pt.origin }} ➔ {{ pt.destination }}</td>
+                        <td class="p-2 font-mono">{{ pt.plateNumber }}</td>
+                        <td class="p-2 text-center">
+                          <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">PAID</span>
+                        </td>
+                        <td class="p-2 text-right font-mono font-semibold text-emerald-700 tabular-nums">₱{{ pt.rate | number:'1.2-2' }}</td>
+                      </tr>
+                      <tr *ngIf="!inspectingCrew()?.trips?.length && !letPaidTripsForInspect().length">
+                        <td colspan="6" class="p-4 text-center text-slate-400 italic">No trips recorded in this selected cut-off period.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
@@ -813,8 +880,8 @@ import { PayslipPdfBuilder } from '../../core/infrastructure/export/payslip-pdf.
             <!-- 2. Cash Advances History -->
             <div>
               <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2 flex items-center justify-between">
-                <span>Cash Advance History</span>
-                <span class="font-mono text-amber-600">Active: ₱{{ inspectingCrew()?.outstandingCA | number:'1.2-2' }}</span>
+                <span>Cash Advance (Bale) Ledger</span>
+                <span class="font-mono text-amber-600 tabular-nums">Remaining Balance: ₱{{ inspectingCrew()?.outstandingCA | number:'1.2-2' }}</span>
               </h4>
               <div class="border border-slate-200 rounded-xl overflow-hidden">
                 <table class="w-full text-[11px]">
@@ -823,7 +890,9 @@ import { PayslipPdfBuilder } from '../../core/infrastructure/export/payslip-pdf.
                       <th class="p-2 text-left">Date</th>
                       <th class="p-2 text-left">Reason / Remarks</th>
                       <th class="p-2 text-center">Status</th>
-                      <th class="p-2 text-right">Amount</th>
+                      <th class="p-2 text-right">Original</th>
+                      <th class="p-2 text-right">Deducted</th>
+                      <th class="p-2 text-right">Remaining</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100">
@@ -831,15 +900,54 @@ import { PayslipPdfBuilder } from '../../core/infrastructure/export/payslip-pdf.
                       <td class="p-2 text-slate-600">{{ ca.date | date:'dd-MMM-yyyy' }}</td>
                       <td class="p-2 text-slate-800">{{ ca.reason }}</td>
                       <td class="p-2 text-center">
-                        <span [ngClass]="ca.status === 'PAID' || ca.status === 'DEDUCTED' ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-amber-50 text-amber-700 border-amber-200'"
+                        <span [ngClass]="ca.status === 'PAID' || ca.status === 'DEDUCTED' ? 'bg-slate-100 text-slate-600 border-slate-200' : (ca.status === 'PARTIAL' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200')"
                               class="px-1.5 py-0.5 rounded text-[10px] font-semibold border">
                           {{ ca.status }}
                         </span>
                       </td>
-                      <td class="p-2 text-right font-mono font-bold text-rose-600">₱{{ ca.amount | number:'1.2-2' }}</td>
+                      <td class="p-2 text-right font-mono text-slate-700 tabular-nums">₱{{ ca.amount | number:'1.2-2' }}</td>
+                      <td class="p-2 text-right font-mono text-emerald-700 tabular-nums">₱{{ (ca.deductedAmount || (ca.status === 'DEDUCTED' || ca.status === 'PAID' ? ca.amount : 0)) | number:'1.2-2' }}</td>
+                      <td class="p-2 text-right font-mono font-bold tabular-nums"
+                          [ngClass]="getRemainingCaForRow(ca) > 0 ? 'text-rose-600' : 'text-slate-400'">
+                        ₱{{ getRemainingCaForRow(ca) | number:'1.2-2' }}
+                      </td>
                     </tr>
                     <tr *ngIf="!getCrewCashAdvances(inspectingCrew()?.crewId || '').length">
-                      <td colspan="4" class="p-4 text-center text-slate-400 italic">No cash advance records found for this crew member.</td>
+                      <td colspan="6" class="p-4 text-center text-slate-400 italic">No cash advance records found for this crew member.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 3. Salary Settlement History -->
+            <div>
+              <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">
+                Payout Settlement History ({{ getCrewSalaryHistory(inspectingCrew()?.crewId || '').length }})
+              </h4>
+              <div class="border border-slate-200 rounded-xl overflow-hidden max-h-40 overflow-y-auto">
+                <table class="w-full text-[11px]">
+                  <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                    <tr>
+                      <th class="p-2 text-left">Paid Date</th>
+                      <th class="p-2 text-left">Covered TLO# / Period</th>
+                      <th class="p-2 text-right">Gross</th>
+                      <th class="p-2 text-right">CA Kaltas</th>
+                      <th class="p-2 text-right">Net Paid</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    <tr *ngFor="let sal of getCrewSalaryHistory(inspectingCrew()?.crewId || '')" class="hover:bg-slate-50">
+                      <td class="p-2 text-slate-600 font-mono">{{ sal.date | date:'dd-MMM-yyyy' }}</td>
+                      <td class="p-2 text-slate-800 truncate max-w-[190px]" [title]="sal.tloNumber || sal.tripNumber">
+                        {{ sal.tloNumber || sal.tripNumber }}
+                      </td>
+                      <td class="p-2 text-right font-mono text-slate-700 tabular-nums">₱{{ sal.grossPay | number:'1.2-2' }}</td>
+                      <td class="p-2 text-right font-mono text-rose-600 tabular-nums">-₱{{ sal.caDeduction | number:'1.2-2' }}</td>
+                      <td class="p-2 text-right font-mono font-bold text-emerald-700 tabular-nums">₱{{ sal.amount | number:'1.2-2' }}</td>
+                    </tr>
+                    <tr *ngIf="!getCrewSalaryHistory(inspectingCrew()?.crewId || '').length">
+                      <td colspan="5" class="p-4 text-center text-slate-400 italic">No salary payouts recorded yet.</td>
                     </tr>
                   </tbody>
                 </table>
@@ -887,6 +995,7 @@ export class PayrollComponent {
 
   // Settle Modal Signals
   settlingCrew = signal<CrewPayrollSummary | null>(null);
+  selectedSettleTripIds = signal<string[]>([]);
   settleHelperDays: number = 15;
   settleHelperDailyRate: number = 500;
   settleDeductionInput: number = 0;
@@ -894,8 +1003,24 @@ export class PayrollComponent {
   settleRef = '';
   settleNotes = '';
 
-  // Inspect Modal Signal
-  inspectingCrew = signal<CrewPayrollSummary | null>(null);
+  // Inspect Modal Signal (Reactive against live store updates)
+  inspectingCrewId = signal<string | null>(null);
+  inspectingCrew = computed<CrewPayrollSummary | null>(() => {
+    const id = this.inspectingCrewId();
+    if (!id) return null;
+    return this.payrollSummaries().find(c => c.crewId === id) || null;
+  });
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey() {
+    if (this.settlingCrew()) {
+      this.closeSettleModal();
+    } else if (this.inspectingCrewId()) {
+      this.closeBreakdownModal();
+    } else if (this.isAddCaModalOpen()) {
+      this.closeAddCaModal();
+    }
+  }
 
   // ── PERIOD CONFIGURATION ───────────────────────────────────────────────────
   activePeriodConfig = computed<PayrollPeriodConfig>(() => {
@@ -904,8 +1029,24 @@ export class PayrollComponent {
     const month = now.getMonth(); // 0-indexed
 
     const pad = (n: number) => n < 10 ? `0${n}` : `${n}`;
+    const toIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
     switch (this.periodType()) {
+      case 'THIS_WEEK': {
+        // Saturday-to-Friday weekly hauling cycle aligned with Friday Driver Payroll
+        const day = now.getDay(); // 0=Sun ... 5=Fri, 6=Sat
+        const daysSinceSaturday = (day + 1) % 7;
+        const startSat = new Date(year, month, now.getDate() - daysSinceSaturday);
+        const endFri = new Date(startSat.getFullYear(), startSat.getMonth(), startSat.getDate() + 6);
+        const labelStart = startSat.toLocaleString('default', { month: 'short', day: 'numeric' });
+        const labelEnd = endFri.toLocaleString('default', { month: 'short', day: 'numeric' });
+        return {
+          type: 'THIS_WEEK',
+          label: `Weekly Friday Cut-off (${labelStart} – ${labelEnd})`,
+          fromDate: toIso(startSat),
+          toDate: toIso(endFri)
+        };
+      }
       case '1ST_HALF': {
         const fromDate = `${year}-${pad(month + 1)}-01`;
         const toDate = `${year}-${pad(month + 1)}-15`;
@@ -941,7 +1082,7 @@ export class PayrollComponent {
       case 'ALL_PENDING': {
         return {
           type: 'ALL_PENDING',
-          label: 'All Completed Trips (Unrestricted)',
+          label: 'All Unpaid / Accrued Trips (Ipon)',
           fromDate: '2020-01-01',
           toDate: '2099-12-31'
         };
@@ -960,8 +1101,13 @@ export class PayrollComponent {
   });
 
   daysInActivePeriod = computed<number>(() => {
-    const from = this.activePeriodConfig().fromDate;
-    const to = this.activePeriodConfig().toDate;
+    const cfg = this.activePeriodConfig();
+    if (cfg.type === 'ALL_PENDING') {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    }
+    const from = cfg.fromDate;
+    const to = cfg.toDate;
     if (!from || !to) return 15;
     const diffTime = Math.abs(new Date(to).getTime() - new Date(from).getTime());
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
@@ -980,6 +1126,37 @@ export class PayrollComponent {
   onCustomToChange(val: string) {
     this.customToDate.set(val);
     this.periodType.set('CUSTOM');
+  }
+
+  // ── BACKWARDS-COMPATIBLE PAID DETECTION ────────────────────────────────────
+  private isDriverTripAlreadyPaid(trip: TripDispatch, crewSalaries: CrewSalaryRecord[]): boolean {
+    if (trip.payroll?.driverPayrollStatus === 'PAID' || trip.driverPayrollStatus === 'PAID') {
+      return true;
+    }
+    if (!crewSalaries || crewSalaries.length === 0) return false;
+    const tloStr = String(trip.tloNumber || '').trim();
+    for (const sal of crewSalaries) {
+      if (sal.status !== 'PAID') continue;
+      if (sal.tripIds && sal.tripIds.includes(trip.id)) return true;
+      if (tloStr && sal.tloNumber) {
+        const tokens = sal.tloNumber.split(',').map(x => x.trim());
+        if (tokens.includes(tloStr)) return true;
+      }
+    }
+    return false;
+  }
+
+  private isHelperPeriodAlreadySettled(cfg: PayrollPeriodConfig, crewSalaries: CrewSalaryRecord[]): boolean {
+    if (!crewSalaries || crewSalaries.length === 0 || cfg.type === 'ALL_PENDING') return false;
+    const expectedTag = `Cutoff ${cfg.label}`;
+    return crewSalaries.some(sal =>
+      sal.status === 'PAID' &&
+      (
+        (sal.periodFrom === cfg.fromDate && sal.periodTo === cfg.toDate) ||
+        sal.periodLabel === cfg.label ||
+        sal.tloNumber === expectedTag
+      )
+    );
   }
 
   // ── REVENUE & TRIP AGGREGATION ENGINE ──────────────────────────────────────
@@ -1001,19 +1178,23 @@ export class PayrollComponent {
     const crewList = this.fleetStore.crew();
     const trips = this.completedTrips();
     const daysInPeriod = this.daysInActivePeriod();
+    const cfg = this.activePeriodConfig();
 
     const map = new Map<string, CrewPayrollSummary>();
+    const crewRecordByName = new Map<string, CrewMember>();
 
     // 1. Initialize for all registered crew members
     for (const c of crewList) {
+      crewRecordByName.set(`${c.role.toLowerCase()}::${c.name.trim().toLowerCase()}`, c);
+
       const unpaidCaTotal = (c.cashAdvances || [])
-        .filter(ca => ca.status === 'UNPAID' || ca.status === 'PENDING')
-        .reduce((sum, ca) => sum + (Number(ca.amount) || 0), 0);
+        .reduce((sum, ca) => sum + FleetStore.computeRemainingCA(ca), 0);
 
       const isHelper = c.role === 'Helper';
+      const helperAlreadyPaid = isHelper ? this.isHelperPeriodAlreadySettled(cfg, c.salaries || []) : false;
       const dailyRate = isHelper ? (Number(c.dailyRate) > 0 ? Number(c.dailyRate) : 500) : undefined;
       const daysWorked = isHelper ? daysInPeriod : undefined;
-      const initialGross = isHelper && dailyRate && daysWorked ? dailyRate * daysWorked : 0;
+      const initialGross = isHelper && dailyRate && daysWorked && !helperAlreadyPaid ? dailyRate * daysWorked : 0;
 
       map.set(c.id, {
         crewId: c.id,
@@ -1023,15 +1204,17 @@ export class PayrollComponent {
         phone: c.contactNumber || c.phone,
         completedTripsCount: 0,
         trips: [],
+        paidTripsCount: 0,
+        paidTrips: [],
         dailyRate,
         daysWorked,
-        payoutDayOfMonth: c.payoutDayOfMonth || 15,
-        payoutSchedule: c.payoutSchedule || '15TH',
+        payoutDayOfMonth: c.payoutDayOfMonth || 30,
+        payoutSchedule: c.payoutSchedule || 'END_OF_MONTH',
         grossTripPay: initialGross,
-        outstandingCA: unpaidCaTotal,
+        outstandingCA: Math.round(unpaidCaTotal * 100) / 100,
         approvedDeduction: 0,
         netPayable: initialGross,
-        payoutStatus: initialGross > 0 ? 'PENDING' : 'NO_EARNINGS'
+        payoutStatus: helperAlreadyPaid ? 'PAID' : (initialGross > 0 ? 'PENDING' : 'NO_EARNINGS')
       });
     }
 
@@ -1048,7 +1231,7 @@ export class PayrollComponent {
       const dest = trip.route?.destination || trip.destination || 'Cargill Pulilan Feeds Mill';
       const plate = trip.truck?.plateNumber || trip.plateNumber || 'CCK 5273';
 
-      // Match Driver (Per-Trip Compensation)
+      // Match Driver (Per-Trip Compensation — strictly separates UNPAID vs PAID)
       if (dName && dName !== 'None' && dName !== 'Unassigned') {
         let summary = Array.from(map.values()).find(s => s.role === 'Driver' && s.crewName.toLowerCase() === dName.toLowerCase());
         if (!summary) {
@@ -1060,6 +1243,8 @@ export class PayrollComponent {
             compensationType: 'PER_TRIP',
             completedTripsCount: 0,
             trips: [],
+            paidTripsCount: 0,
+            paidTrips: [],
             grossTripPay: 0,
             outstandingCA: 0,
             approvedDeduction: 0,
@@ -1069,9 +1254,10 @@ export class PayrollComponent {
           map.set(fakeId, summary);
         }
 
-        summary.completedTripsCount += 1;
-        summary.grossTripPay += dRate;
-        summary.trips.push({
+        const matchedDriverDoc = crewRecordByName.get(`driver::${dName.toLowerCase()}`);
+        const alreadyPaid = this.isDriverTripAlreadyPaid(trip, matchedDriverDoc?.salaries || []);
+
+        const item: TripPayItem = {
           tripId: trip.id,
           tripNumber: trip.tripNumber,
           tloNumber: trip.tloNumber,
@@ -1080,8 +1266,19 @@ export class PayrollComponent {
           origin: orig,
           destination: dest,
           plateNumber: plate,
-          rate: dRate
-        });
+          rate: dRate,
+          payrollStatus: alreadyPaid ? 'PAID' : 'UNPAID',
+          paidAt: trip.payroll?.driverPaidAt || trip.driverPaidAt || null
+        };
+
+        if (alreadyPaid) {
+          summary.paidTripsCount = (summary.paidTripsCount || 0) + 1;
+          summary.paidTrips = [...(summary.paidTrips || []), item];
+        } else {
+          summary.completedTripsCount += 1;
+          summary.grossTripPay = Math.round((summary.grossTripPay + dRate) * 100) / 100;
+          summary.trips.push(item);
+        }
       }
 
       // Match Helper (Trips recorded for audit/operational visibility; wage is daily rate)
@@ -1100,8 +1297,8 @@ export class PayrollComponent {
             trips: [],
             dailyRate,
             daysWorked: daysInPeriod,
-            payoutDayOfMonth: 15,
-            payoutSchedule: '15TH',
+            payoutDayOfMonth: 30,
+            payoutSchedule: 'END_OF_MONTH',
             grossTripPay: gross,
             outstandingCA: 0,
             approvedDeduction: 0,
@@ -1126,13 +1323,25 @@ export class PayrollComponent {
       }
     }
 
-    // 3. Finalize Net Payable for each crew
+    // 3. Finalize Net Payable & Payout Status for each crew
     return Array.from(map.values()).map(s => {
-      const net = Math.max(0, s.grossTripPay - s.approvedDeduction);
-      let status: 'PENDING' | 'PAID' | 'NO_EARNINGS' = 'PENDING';
-      if (s.grossTripPay === 0 && s.completedTripsCount === 0 && (!s.daysWorked || s.daysWorked === 0)) {
-        status = 'NO_EARNINGS';
+      const net = Math.max(0, Math.round((s.grossTripPay - s.approvedDeduction) * 100) / 100);
+      let status: 'PENDING' | 'PAID' | 'NO_EARNINGS' = s.payoutStatus === 'PAID' ? 'PAID' : 'PENDING';
+
+      if (s.role === 'Driver') {
+        if (s.completedTripsCount > 0) {
+          status = 'PENDING';
+        } else if ((s.paidTripsCount || 0) > 0) {
+          status = 'PAID';
+        } else {
+          status = 'NO_EARNINGS';
+        }
+      } else if (status !== 'PAID') {
+        if (s.grossTripPay === 0 && (!s.daysWorked || s.daysWorked === 0)) {
+          status = 'NO_EARNINGS';
+        }
       }
+
       return {
         ...s,
         netPayable: net,
@@ -1208,7 +1417,9 @@ export class PayrollComponent {
       amount: Number(this.newCaAmount),
       date: this.newCaDate,
       reason: this.newCaReason || 'Personal cash advance',
-      status: 'UNPAID' as const
+      status: 'UNPAID' as const,
+      channel: this.newCaChannel,
+      ...(this.newCaRef.trim() ? { referenceNumber: this.newCaRef.trim() } : {})
     };
 
     await this.fleetStore.addCashAdvance(this.newCaCrewId, record);
@@ -1221,6 +1432,9 @@ export class PayrollComponent {
     if (crew.role === 'Helper') {
       this.settleHelperDays = crew.daysWorked || 15;
       this.settleHelperDailyRate = crew.dailyRate || 500;
+      this.selectedSettleTripIds.set([]);
+    } else {
+      this.selectedSettleTripIds.set(crew.trips.map(t => t.tripId));
     }
     const initialGross = this.getLiveGrossPay();
     this.settleDeductionInput = Math.min(crew.outstandingCA, initialGross);
@@ -1231,6 +1445,46 @@ export class PayrollComponent {
 
   closeSettleModal() {
     this.settlingCrew.set(null);
+    this.selectedSettleTripIds.set([]);
+  }
+
+  isSettleTripSelected(tripId: string): boolean {
+    return this.selectedSettleTripIds().includes(tripId);
+  }
+
+  areAllSettleTripsSelected(): boolean {
+    const c = this.settlingCrew();
+    if (!c || !c.trips.length) return false;
+    return this.selectedSettleTripIds().length === c.trips.length;
+  }
+
+  toggleSettleTrip(tripId: string) {
+    this.selectedSettleTripIds.update(ids => {
+      const next = ids.includes(tripId) ? ids.filter(id => id !== tripId) : [...ids, tripId];
+      return next;
+    });
+    const maxAllowed = Math.min(this.settlingCrew()?.outstandingCA || 0, this.getLiveGrossPay());
+    if ((Number(this.settleDeductionInput) || 0) > maxAllowed) {
+      this.settleDeductionInput = maxAllowed;
+    }
+  }
+
+  toggleAllSettleTrips(event: Event) {
+    const checked = (event.target as HTMLInputElement).checked;
+    const c = this.settlingCrew();
+    if (!c) return;
+    this.selectedSettleTripIds.set(checked ? c.trips.map(t => t.tripId) : []);
+    const maxAllowed = Math.min(c.outstandingCA || 0, this.getLiveGrossPay());
+    if ((Number(this.settleDeductionInput) || 0) > maxAllowed) {
+      this.settleDeductionInput = maxAllowed;
+    }
+  }
+
+  getSelectedDriverTrips(): TripPayItem[] {
+    const c = this.settlingCrew();
+    if (!c || c.role !== 'Driver') return [];
+    const selectedSet = new Set(this.selectedSettleTripIds());
+    return c.trips.filter(t => selectedSet.has(t.tripId));
   }
 
   getLiveGrossPay(): number {
@@ -1239,57 +1493,92 @@ export class PayrollComponent {
     if (c.role === 'Helper') {
       const days = Math.max(0, Number(this.settleHelperDays) || 0);
       const rate = Math.max(0, Number(this.settleHelperDailyRate) || 0);
-      return days * rate;
+      return Math.round(days * rate * 100) / 100;
     }
-    return c.grossTripPay;
+    return Math.round(this.getSelectedDriverTrips().reduce((sum, t) => sum + (Number(t.rate) || 0), 0) * 100) / 100;
   }
 
   getLiveNetPayable(): number {
     const gross = this.getLiveGrossPay();
     const ded = Math.max(0, Number(this.settleDeductionInput) || 0);
-    return Math.max(0, gross - ded);
+    return Math.max(0, Math.round((gross - ded) * 100) / 100);
   }
 
   getLiveRemainingCA(): number {
     const c = this.settlingCrew();
     if (!c) return 0;
     const ded = Math.max(0, Number(this.settleDeductionInput) || 0);
-    return Math.max(0, c.outstandingCA - ded);
+    return Math.max(0, Math.round((c.outstandingCA - ded) * 100) / 100);
   }
 
   async confirmAndRecordPayout() {
     const crew = this.settlingCrew();
     if (!crew) return;
 
-    const gross = this.getLiveGrossPay();
-    const ded = Math.max(0, Number(this.settleDeductionInput) || 0);
-    const net = this.getLiveNetPayable();
-    const date = new Date().toISOString().split('T')[0];
-
     const isHelper = crew.role === 'Helper';
+    const selectedTrips = isHelper ? crew.trips : this.getSelectedDriverTrips();
+    if (!isHelper && selectedTrips.length === 0) return;
+
+    const gross = this.getLiveGrossPay();
+    const ded = Math.min(crew.outstandingCA, Math.max(0, Number(this.settleDeductionInput) || 0));
+    const net = Math.max(0, Math.round((gross - ded) * 100) / 100);
+    const date = new Date().toISOString().split('T')[0];
+    const cfg = this.activePeriodConfig();
+
     const tripNumberStr = isHelper 
       ? `${this.settleHelperDays} Days Active (₱${this.settleHelperDailyRate}/day)` 
-      : (crew.trips.map(t => t.tripNumber || t.tloNumber).join(', ') || 'Cutoff Settlement');
+      : (selectedTrips.map(t => t.tripNumber || t.tloNumber).join(', ') || 'Cutoff Settlement');
     const tloNumberStr = isHelper 
-      ? `Cutoff ${this.activePeriodConfig().label}` 
-      : crew.trips.map(t => t.tloNumber).join(', ');
+      ? `Cutoff ${cfg.label}` 
+      : selectedTrips.map(t => t.tloNumber).filter(Boolean).join(', ');
+    const settledIds = isHelper ? [] : selectedTrips.map(t => t.tripId);
 
-    // 1. Record in fleetStore.recordSalaryPayment
+    // Ensure crew exists in FleetStore before saving salary & CA updates
+    let targetCrewId = crew.crewId;
+    const existingCrew = this.fleetStore.crew().find(m => m.id === crew.crewId || m.name.trim().toLowerCase() === crew.crewName.trim().toLowerCase());
+    if (existingCrew) {
+      targetCrewId = existingCrew.id;
+    } else {
+      const created = await this.fleetStore.addCrewMember({
+        name: crew.crewName,
+        role: crew.role,
+        type: 'Regular',
+        status: 'Active',
+        phone: crew.phone || ''
+      });
+      targetCrewId = created.id;
+    }
+
+    // 1. Record in fleetStore.recordSalaryPayment (also applies FIFO partial/full CA deduction!)
     const salaryRecord: Omit<CrewSalaryRecord, 'id'> = {
       tripNumber: tripNumberStr,
       tloNumber: tloNumberStr,
+      tripIds: settledIds,
+      periodLabel: cfg.label,
+      periodFrom: cfg.fromDate,
+      periodTo: cfg.toDate,
       grossPay: gross,
       caDeduction: ded,
       amount: net,
       status: 'PAID',
-      date
+      date,
+      payoutChannel: this.settleChannel,
+      ...(this.settleRef.trim() ? { referenceNumber: this.settleRef.trim() } : {}),
+      ...(this.settleNotes.trim() ? { notes: this.settleNotes.trim() } : {})
     };
 
-    await this.fleetStore.recordSalaryPayment(crew.crewId, salaryRecord);
+    const savedSalary = await this.fleetStore.recordSalaryPayment(targetCrewId, salaryRecord);
 
-    // 2. Automatically generate and download the payslip PDF voucher
+    // 2. Mark settled Driver trips as PAID in DispatchStore + Firestore so they cannot be double-paid
+    if (!isHelper && settledIds.length > 0) {
+      await this.dispatchStore.markTripsDriverPayrollPaid(settledIds, savedSalary.id, date);
+    }
+
+    // 3. Automatically generate and download the official A6 payslip PDF voucher
     const summaryForPdf: CrewPayrollSummary = {
       ...crew,
+      completedTripsCount: isHelper ? crew.completedTripsCount : selectedTrips.length,
+      trips: selectedTrips,
       grossTripPay: gross,
       daysWorked: isHelper ? this.settleHelperDays : crew.daysWorked,
       dailyRate: isHelper ? this.settleHelperDailyRate : crew.dailyRate,
@@ -1298,7 +1587,7 @@ export class PayrollComponent {
     };
 
     this.downloadPayslipPdf(summaryForPdf, {
-      periodLabel: this.activePeriodConfig().label,
+      periodLabel: cfg.label,
       payoutDate: formatAppDate(date) || date,
       payoutChannel: this.settleChannel,
       referenceNumber: this.settleRef,
@@ -1311,16 +1600,29 @@ export class PayrollComponent {
 
   // ── INSPECT BREAKDOWN ACTIONS ──────────────────────────────────────────────
   openBreakdownModal(crew: CrewPayrollSummary) {
-    this.inspectingCrew.set(crew);
+    this.inspectingCrewId.set(crew.crewId);
   }
 
   closeBreakdownModal() {
-    this.inspectingCrew.set(null);
+    this.inspectingCrewId.set(null);
+  }
+
+  letPaidTripsForInspect(): TripPayItem[] {
+    return this.inspectingCrew()?.paidTrips || [];
+  }
+
+  getRemainingCaForRow(ca: CashAdvanceRecord): number {
+    return FleetStore.computeRemainingCA(ca);
   }
 
   getCrewCashAdvances(crewId: string): CashAdvanceRecord[] {
     const c = this.fleetStore.crew().find(m => m.id === crewId);
     return c?.cashAdvances || [];
+  }
+
+  getCrewSalaryHistory(crewId: string): CrewSalaryRecord[] {
+    const c = this.fleetStore.crew().find(m => m.id === crewId);
+    return c?.salaries || [];
   }
 
   // ── PAYSLIP PDF EXPORT ─────────────────────────────────────────────────────
